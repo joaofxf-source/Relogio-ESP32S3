@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relógio ESP32-S3 | Interface</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18272c;
+      --muted: #71817c;
+      --paper: #f2f5f0;
+      --line: #dbe3dc;
+      --screen: #101f26;
+      --screen-panel: #1a3038;
+      --mint: #00a6c8;
+      --seconds-dark: #07536f;
+      --frame-color: #00a6c8;
+      --frame-base-color: #00a6c8;
+      --frame-trail-color: #07536f;
+      --sun: #f5c45c;
+      --coral: #ff9078;
+      --white: #f4f6ed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+    .topbar {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 clamp(20px, 6vw, 88px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.62);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; }
+    .brand-mark {
+      width: 30px; height: 30px; display: grid; place-items: center;
+      border-radius: 9px; background: var(--ink); color: var(--mint); font-size: 17px;
+    }
+    .top-meta { color: var(--muted); font-size: 12px; letter-spacing: 1.2px; }
+    main { width: min(1050px, calc(100% - 36px)); margin: 56px auto 42px; }
+    .intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+    .eyebrow { color: #087b9a; font-size: 11px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; }
+    h1 { margin: 7px 0 0; font: 400 clamp(28px, 4vw, 42px)/1.08 Georgia, serif; letter-spacing: 0; }
+    .resolution { border: 1px solid var(--line); border-radius: 5px; padding: 8px 11px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .stage {
+      display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 54px;
+      align-items: center; padding: 42px 54px; border: 1px solid var(--line);
+      border-radius: 8px; background: #e9eee8;
+    }
+    .device-area { min-width: 0; }
+    .device-label { display: flex; justify-content: space-between; margin: 0 0 13px; color: var(--muted); font-size: 11px; }
+    .device {
+      width: min(100%, 344px); margin: 0 auto; padding: 13px;
+      border: 1px solid #485553; border-radius: 17px; background: #24302f;
+      box-shadow: 0 22px 40px rgba(24, 43, 39, .16), inset 0 1px rgba(255,255,255,.14);
+    }
+    .glass {
+      position: relative; overflow: hidden; aspect-ratio: 2 / 3; border-radius: 5px;
+      background: var(--screen); color: var(--white); isolation: isolate;
+    }
+    .glass::after {
+      content: ""; position: absolute; inset: 0; z-index: -1; opacity: .16;
+      background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px);
+      background-size: 100% 4px; pointer-events: none;
+    }
+    .screen-nav {
+      height: 15%; display: grid; grid-template-columns: 1fr 1fr 1fr 38px;
+      align-items: stretch; padding: 0 2.5%; background: var(--screen-panel);
+    }
+    .tab {
+      position: relative; display: grid; place-items: center; border: 0; padding: 0;
+      background: none; color: #91a7a0; font: 700 clamp(8px, 1.5vw, 11px)/1 "Trebuchet MS", sans-serif;
+      letter-spacing: .9px; cursor: pointer;
+    }
+    .tab[aria-selected="true"] { color: var(--mint); }
+    .tab[aria-selected="true"]::after {
+      content: ""; position: absolute; bottom: 0; left: 18%; right: 18%; height: 2px;
+      border-radius: 2px; background: var(--mint);
+    }
+    .wifi-icon { width: 19px; height: 19px; align-self: center; justify-self: center; color: var(--mint); }
+    .view { display: none; height: 85%; position: relative; }
+    .view.active { display: flex; animation: appear .24s ease-out both; }
+    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .clock-view { flex-direction: column; justify-content: center; align-items: center; padding-bottom: 5%; }
+    .clock-time { font: 400 clamp(62px, 12vw, 112px)/.95 "Courier New", monospace; letter-spacing: -5px; color: var(--white); }
+    .clock-date { margin-top: 16px; color: var(--mint); font-size: clamp(10px, 2vw, 15px); letter-spacing: 1px; }
+    .clock-foot { position: absolute; bottom: 8%; left: 6%; right: 6%; display: flex; justify-content: space-between; color: #8da49d; font-size: clamp(8px, 1.4vw, 10px); letter-spacing: .7px; }
+    .wifi-view { flex-direction: column; justify-content: center; padding: 5% 8%; }
+    .micro { color: #9db0aa; font-size: clamp(8px, 1.3vw, 10px); letter-spacing: 1.5px; }
+    .ssid { overflow: hidden; margin: 5px 0 19px; color: var(--white); font: 400 clamp(19px, 4vw, 30px)/1.1 Georgia, serif; text-overflow: ellipsis; white-space: nowrap; }
+    .wifi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 25px; }
+    .wifi-grid strong { display: block; margin-top: 4px; color: var(--mint); font: 400 clamp(13px, 2.6vw, 18px)/1.1 "Courier New", monospace; }
+    .weather-view { align-items: center; flex-direction: column; padding-top: 5%; }
+    .weather-main { display: flex; align-items: center; justify-content: center; gap: 12px; flex: 1; width: 100%; }
+    .weather-symbol { width: clamp(45px, 10vw, 72px); height: clamp(45px, 10vw, 72px); color: var(--sun); }
+    .temperature { font: 400 clamp(55px, 10vw, 91px)/.9 "Courier New", monospace; letter-spacing: -5px; }
+    .weather-caption { margin-top: 8px; color: #b6c4be; font-size: clamp(9px, 1.5vw, 12px); }
+    .weather-stats { width: 90%; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 5%; padding: 10px 0 7px; border-radius: 5px; background: var(--screen-panel); text-align: center; }
+    .weather-stats small { display: block; color: #9db0aa; font-size: clamp(7px, 1.25vw, 9px); letter-spacing: 1px; }
+    .weather-stats strong { display: block; margin-top: 5px; color: var(--white); font: 400 clamp(12px, 2vw, 16px)/1 "Courier New", monospace; }
+    .led { display: flex; align-items: center; justify-content: center; gap: 7px; padding-top: 11px; color: #9ba8a3; font-size: 10px; }
+    .led i { width: 5px; height: 5px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+    .side { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+    .side h2 { margin: 0 0 8px; font: 400 21px/1.2 Georgia, serif; }
+    .side p { margin: 0 0 24px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .quick-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid #d5ded6; color: var(--muted); font-size: 12px; }
+    .quick-row b { color: var(--ink); font-size: 12px; font-weight: 600; }
+    .quick-row .connected { color: #087b9a; }
+    .hint { margin-top: 17px; padding-left: 12px; border-left: 2px solid var(--sun); color: #64736e; font-size: 11px; line-height: 1.55; }
+    .seconds-control { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .seconds-control h3 { margin: 0 0 8px; font-size: 11px; color: #087b9a; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .frame-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .frame-option {
+      min-height: 64px; display: flex; align-items: center; gap: 8px; padding: 8px;
+      border: 1px solid var(--line); border-radius: 5px; background: rgba(255,255,255,.55);
+      color: var(--muted); cursor: pointer; font: 600 11px "Trebuchet MS", sans-serif; text-align: left;
+    }
+    .frame-option[aria-pressed="true"] { border-color: #087b9a; background: #e0f0f3; color: #15566d; }
+    .frame-swatch { flex: 0 0 35px; height: 24px; border: 2px solid var(--frame-color); border-radius: 4px; }
+    .frame-swatch.screen { border-radius: 2px; }
+    #seconds-description { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    @media (max-width: 760px) {
+      main { margin-top: 32px; }
+      .stage { grid-template-columns: 1fr; gap: 27px; padding: 22px 16px; }
+      .side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+      .side h2, .side p { grid-column: 1 / -1; }
+      .side p { margin-bottom: 12px; }
+      .quick-row { padding: 10px 0; }
+      .hint { grid-column: 1 / -1; margin-top: 12px; }
+      .resolution { font-size: 10px; }
+    }
+    @media (max-width: 420px) {
+      .topbar { height: 60px; padding: 0 18px; }
+      .top-meta { font-size: 10px; }
+      .intro { align-items: start; flex-direction: column; gap: 12px; }
+      .resolution { align-self: flex-start; }
+      .device { padding: 8px; border-radius: 12px; }
+      .stage { padding: 18px 10px; }
+      .side { grid-template-columns: 1fr; }
+      .side h2, .side p, .hint { grid-column: auto; }
+    }
+    .device { width: min(100%, 540px); }
+    .glass { aspect-ratio: 3 / 2; container-type: inline-size; }
+    .home-screen { position: absolute; inset: 0; }
+    .home-screen.hidden { display: none; }
+    .home-screen::after { content: ""; position: absolute; top: 77%; left: 5%; width: 90%; height: 1px; background: #19414e; }
+    .home-time {
+      position: absolute; left: 4%; top: 20%; width: 92%; color: var(--white);
+      font: 700 clamp(72px, 28cqw, 138px)/.95 "Courier New", monospace; text-align: center;
+    }
+    .clock-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .frame-base { fill: none; stroke: var(--frame-base-color); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .frame-trail { fill: none; stroke: var(--frame-trail-color); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .home-date {
+      position: absolute; top: 64%; left: 4%; width: 92%; color: var(--mint);
+      font-size: 20px; letter-spacing: 1px; text-align: center; white-space: nowrap;
+    }
+    .home-foot { position: absolute; left: 18%; bottom: 9%; color: #87b6c1; font-size: 9px; letter-spacing: 1px; }
+    .wifi-open, .weather-open, .back-button {
+      border: 0; color: inherit; cursor: pointer; font: inherit;
+    }
+    .wifi-open {
+      position: absolute; top: auto; right: auto; bottom: 4%; left: 4%; z-index: 1; display: grid; place-items: center;
+      width: 40px; height: 40px; padding: 8px; border-radius: 50%; background: var(--screen-panel); color: var(--mint);
+    }
+    .wifi-open svg { width: 24px; height: 24px; }
+    .weather-open {
+      position: absolute; right: 4%; bottom: 2%; display: flex; width: 40%; height: 18%;
+      align-items: center; justify-content: flex-end; flex-direction: row; gap: 7px;
+      border-radius: 7px; background: transparent; color: var(--white);
+    }
+    .weather-open:hover { background: rgba(0,166,200,.08); }
+    .weather-open .weather-symbol { width: 32px; height: 32px; }
+    .home-temperature { font: 400 34px/.95 "Courier New", monospace; }
+    .weather-open small { color: #a7b9b2; font-size: 9px; letter-spacing: 1.4px; }
+    .detail-view {
+      position: absolute; inset: 0; height: 100%; padding: 15px 20px; background: var(--screen);
+    }
+    .detail-view.active { display: flex; }
+    .detail-heading { display: flex; align-items: center; gap: 12px; color: var(--mint); font-size: 12px; font-weight: 700; letter-spacing: 1.4px; }
+    .back-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--screen-panel); color: var(--white); }
+    .back-button svg { width: 18px; height: 18px; }
+    .detail-view .ssid { margin: 11px 0 15px; font-size: 24px; }
+    .detail-view .wifi-grid { gap: 12px 20px; }
+    .detail-view .wifi-grid strong { font-size: 15px; }
+    .weather-detail-main { display: flex; flex: 1; align-items: center; justify-content: center; gap: 12px; }
+    .weather-detail-main .weather-symbol { width: 54px; height: 54px; }
+    .weather-detail-main .temperature { font-size: 62px; }
+    .detail-view .weather-stats { width: 100%; margin: 0; padding: 11px 0; }
+    .led { display: none; }
+    @media (max-width: 420px) {
+      .stage { padding: 18px 10px; }
+      .device { padding: 8px; border-radius: 12px; }
+      .home-time { font-size: clamp(72px, 28cqw, 92px); }
+      .home-date { font-size: 16px; }
+      .home-temperature { font-size: 26px; }
+      .weather-open { width: 44%; gap: 4px; }
+      .weather-open .weather-symbol { width: 24px; height: 24px; }
+      .wifi-open { width: 34px; height: 34px; }
+      .detail-view { padding: 10px 12px; }
+      .detail-view .ssid { font-size: 20px; }
+      .detail-view .wifi-grid { gap: 8px 10px; }
+      .detail-view .wifi-grid strong { font-size: 12px; }
+      .weather-detail-main .temperature { font-size: 50px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">◷</span><span>OFICINA / ESP32</span></div>
+    <div class="top-meta">PROTÓTIPO DE INTERFACE &nbsp;·&nbsp; 01</div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><div class="eyebrow">Relógio conectado</div><h1>Hora e clima, num relance.</h1></div>
+      <div class="resolution">DISPLAY DE REFERÊNCIA &nbsp; 480 × 320</div>
+    </div>
+    <section class="stage" aria-label="Pré-visualização do relógio ESP32">
+      <div class="device-area">
+        <div class="device-label"><span>VISTA DO DISPLAY</span><span>ESP32-S3</span></div>
+        <div class="device">
+          <div class="glass">
+            <section class="home-screen" id="home-screen">
+              <button class="wifi-open" id="wifi-open" aria-label="Detalhes da conexão Wi-Fi" title="Wi-Fi">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8.8a14 14 0 0 1 18 0M6.5 12.3a8.6 8.6 0 0 1 11 0M10 15.8a3.3 3.3 0 0 1 4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
+              </button>
+              <svg class="clock-frame" viewBox="0 0 480 320" preserveAspectRatio="none" aria-hidden="true">
+                <path class="frame-base" pathLength="1000" d="M 18 62 H 462 V 200 H 18 Z"/>
+                <path class="frame-trail" pathLength="1000" stroke-dasharray="0 1000" d="M 18 62 H 462 V 200 H 18 Z"/>
+              </svg>
+              <div class="home-time">18:42</div>
+              <div class="home-date">SÁB &nbsp;·&nbsp; 05/12/2026</div>
+              <div class="home-foot">SÃO PAULO &nbsp;·&nbsp; NTP</div>
+              <button class="weather-open" id="weather-open" aria-label="Detalhes do clima" title="Clima">
+                <svg class="weather-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="39" cy="23" r="13" fill="currentColor"/><path d="M17 48h29a9 9 0 0 0 0-18 15 15 0 0 0-28-3 10.5 10.5 0 0 0-1 21Z" fill="#b4cbc2" stroke="#10201f" stroke-width="3" stroke-linejoin="round"/></svg>
+                <span class="home-temperature">24°</span><small>CLIMA</small>
+              </button>
+            </section>
+            <section class="view detail-view wifi-view" id="view-wifi" aria-label="Detalhes do Wi-Fi">
+              <div class="detail-heading"><button class="back-button" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none"><path d="M15 18 9 12l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>CONEXÃO WI-FI</span></div>
+              <div class="ssid">Rede do Jão</div>
+              <div class="wifi-grid">
+                <div><span class="micro">ENDEREÇO IP</span><strong>192.168.1.108</strong></div>
+                <div><span class="micro">SINAL</span><strong>-58 dBm · 76%</strong></div>
+                <div><span class="micro">GATEWAY</span><strong>192.168.1.1</strong></div>
+                <div><span class="micro">STATUS</span><strong>Conectado</strong></div>
+              </div>
+            </section>
+            <section class="view detail-view weather-view" id="view-weather" aria-label="Detalhes do clima">
+              <div class="detail-heading"><button class="back-button" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none"><path d="M15 18 9 12l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>CLIMA DE HOJE</span></div>
+              <div class="weather-detail-main">
+                <svg class="weather-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="39" cy="23" r="13" fill="currentColor"/><path d="M17 48h29a9 9 0 0 0 0-18 15 15 0 0 0-28-3 10.5 10.5 0 0 0-1 21Z" fill="#b4cbc2" stroke="#10201f" stroke-width="3" stroke-linejoin="round"/></svg>
+                <div><div class="temperature">24°</div><div class="weather-caption">Parcialmente nublado</div></div>
+              </div>
+              <div class="weather-stats"><div><small>MÍNIMA</small><strong>19°</strong></div><div><small>MÁXIMA</small><strong>29°</strong></div><div><small>CHUVA</small><strong>30%</strong></div></div>
+            </section>
+          </div>
+          <div class="led"><i></i> conectado &nbsp;·&nbsp; sinal forte</div>
+        </div>
+      </div>
+      <aside class="side">
+        <h2 id="side-title">Uma tela, tudo à vista.</h2>
+        <p id="side-copy">Hora e data ficam em destaque. Toque na temperatura para abrir a previsão ou no símbolo Wi-Fi para ver a conexão.</p>
+        <section class="seconds-control" aria-labelledby="seconds-title">
+          <h3 id="seconds-title">Moldura do ciclo</h3>
+          <div class="frame-options" role="group" aria-label="Posição da moldura">
+            <button class="frame-option" data-frame="time" aria-pressed="false"><span class="frame-swatch"></span><span>Ao redor da hora</span></button>
+            <button class="frame-option" data-frame="screen" aria-pressed="true"><span class="frame-swatch screen"></span><span>Tela toda</span></button>
+          </div>
+          <p id="seconds-description">O traço percorre o contorno no sentido horário; ciclos alternados escurecem e clareiam.</p>
+        </section>
+        <div class="hint">Os detalhes abrem sobre a tela principal e retornam com um toque.</div>
+      </aside>
+    </section>
+  </main>
+  <script>
+    const home = document.querySelector("#home-screen");
+    const detailViews = [...document.querySelectorAll(".detail-view")];
+    const descriptions = {
+      home: ["Uma tela, tudo à vista.", "Hora e data ficam em destaque. Toque na temperatura para abrir a previsão ou no símbolo Wi-Fi para ver a conexão."],
+      wifi: ["Detalhes da conexão.", "Rede conectada, endereço IP, gateway e intensidade do sinal em uma tela compacta."],
+      weather: ["Previsão de hoje.", "Temperatura atual, condição do tempo, mínima, máxima e probabilidade de chuva."]
+    };
+    const frameBase = document.querySelector(".frame-base");
+    const frameTrail = document.querySelector(".frame-trail");
+    const framePaths = {
+      time: "M 39 65 H 441 A 18 18 0 0 1 459 83 V 179 A 18 18 0 0 1 441 197 H 39 A 18 18 0 0 1 21 179 V 83 A 18 18 0 0 1 39 65 Z",
+      screen: "M 24 6 H 456 A 18 18 0 0 1 474 24 V 296 A 18 18 0 0 1 456 314 H 24 A 18 18 0 0 1 6 296 V 24 A 18 18 0 0 1 24 6 Z"
+    };
+    const frameOptions = [...document.querySelectorAll(".frame-option")];
+    frameOptions.forEach(option => {
+      option.addEventListener("click", () => {
+        home.dataset.frame = option.dataset.frame;
+        frameOptions.forEach(item => item.setAttribute("aria-pressed", String(item === option)));
+        updateFrameAnimation();
+      });
+    });
+    function updateFrameAnimation() {
+      const now = Date.now();
+      const cycle = Math.floor(now / 60000);
+      const progress = (now % 60000) / 60000;
+      const darken = cycle % 2 === 0;
+      const baseColor = darken ? "#00a6c8" : "#07536f";
+      const trailColor = darken ? "#07536f" : "#00a6c8";
+      const path = framePaths[home.dataset.frame || "time"];
+      frameBase.setAttribute("d", path);
+      frameTrail.setAttribute("d", path);
+      frameTrail.setAttribute("stroke-dasharray", `${(progress * 1000).toFixed(2)} 1000`);
+      home.style.setProperty("--frame-base-color", baseColor);
+      home.style.setProperty("--frame-trail-color", trailColor);
+    }
+    home.dataset.frame = "screen";
+    updateFrameAnimation();
+    setInterval(updateFrameAnimation, 100);
+    function showView(name) {
+      home.classList.toggle("hidden", name !== "home");
+      detailViews.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
+      document.querySelector("#side-title").textContent = descriptions[name][0];
+      document.querySelector("#side-copy").textContent = descriptions[name][1];
+    }
+    document.querySelector("#wifi-open").addEventListener("click", () => showView("wifi"));
+    document.querySelector("#weather-open").addEventListener("click", () => showView("weather"));
+    document.querySelectorAll(".back-button").forEach(button => button.addEventListener("click", () => showView("home")));
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") showView("home");
+    });
+  </script>
+</body>
+</html>

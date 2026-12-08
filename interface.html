@@ -164,7 +164,7 @@
       font-size: 20px; letter-spacing: 1px; text-align: center; white-space: nowrap;
     }
     .home-foot { position: absolute; left: 18%; bottom: 9%; color: #87b6c1; font-size: 9px; letter-spacing: 1px; }
-    .wifi-open, .weather-open, .back-button {
+    .wifi-open, .info-open, .weather-open, .back-button {
       border: 0; color: inherit; cursor: pointer; font: inherit;
     }
     .wifi-open {
@@ -172,8 +172,14 @@
       width: 40px; height: 40px; padding: 8px; border-radius: 50%; background: var(--screen-panel); color: var(--mint);
     }
     .wifi-open svg { width: 24px; height: 24px; }
+    .info-open {
+      position: absolute; left: 52%; bottom: 4%; z-index: 1; display: grid; place-items: center;
+      width: 40px; height: 40px; padding: 8px; border: 1px solid var(--mint); border-radius: 50%;
+      background: var(--screen-panel); color: var(--mint); transform: translateX(-50%);
+    }
+    .info-open svg { width: 22px; height: 22px; }
     .weather-open {
-      position: absolute; right: 4%; bottom: 2%; display: flex; width: 40%; height: 18%;
+      position: absolute; right: 4%; bottom: 2%; display: flex; width: 33%; height: 18%;
       align-items: center; justify-content: flex-end; flex-direction: row; gap: 7px;
       border-radius: 7px; background: transparent; color: var(--white);
     }
@@ -191,6 +197,12 @@
     .detail-view .ssid { margin: 11px 0 15px; font-size: 24px; }
     .detail-view .wifi-grid { gap: 12px 20px; }
     .detail-view .wifi-grid strong { font-size: 15px; }
+    .about-content { display: grid; grid-template-columns: 1fr 160px; align-items: center; gap: 10px; flex: 1; min-height: 0; }
+    .about-copy { min-width: 0; color: var(--white); font-size: 11px; line-height: 1.45; }
+    .about-copy strong { display: block; margin: 3px 0 7px; color: var(--mint); font-size: 12px; }
+    .about-copy p { margin: 0 0 9px; }
+    .about-qr { width: 150px; height: 150px; border: 5px solid white; background: white; image-rendering: pixelated; }
+    .about-caption { margin: 5px 0 0; color: #a7b9b2; font-size: 9px; text-align: center; }
     .weather-detail-main { display: flex; flex: 1; align-items: center; justify-content: center; gap: 12px; }
     .weather-detail-main .weather-symbol { width: 54px; height: 54px; }
     .weather-detail-main .temperature { font-size: 62px; }
@@ -202,9 +214,14 @@
       .home-time { font-size: clamp(72px, 28cqw, 92px); }
       .home-date { font-size: 16px; }
       .home-temperature { font-size: 26px; }
-      .weather-open { width: 44%; gap: 4px; }
+      .weather-open { width: 30%; gap: 4px; }
       .weather-open .weather-symbol { width: 24px; height: 24px; }
       .wifi-open { width: 34px; height: 34px; }
+      .info-open { width: 34px; height: 34px; }
+      .about-content { grid-template-columns: 1fr 118px; gap: 7px; }
+      .about-copy { font-size: 9px; }
+      .about-copy strong { font-size: 10px; }
+      .about-qr { width: 112px; height: 112px; border-width: 4px; }
       .detail-view { padding: 10px 12px; }
       .detail-view .ssid { font-size: 20px; }
       .detail-view .wifi-grid { gap: 8px 10px; }
@@ -243,6 +260,9 @@
                 <svg class="weather-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="39" cy="23" r="13" fill="currentColor"/><path d="M17 48h29a9 9 0 0 0 0-18 15 15 0 0 0-28-3 10.5 10.5 0 0 0-1 21Z" fill="#b4cbc2" stroke="#10201f" stroke-width="3" stroke-linejoin="round"/></svg>
                 <span class="home-temperature">24°</span><small>CLIMA</small>
               </button>
+              <button class="info-open" id="info-open" aria-label="Informações sobre o relógio" title="Sobre">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
+              </button>
             </section>
             <section class="view detail-view wifi-view" id="view-wifi" aria-label="Detalhes do Wi-Fi">
               <div class="detail-heading"><button class="back-button" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none"><path d="M15 18 9 12l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>CONEXÃO WI-FI</span></div>
@@ -261,6 +281,17 @@
                 <div><div class="temperature">24°</div><div class="weather-caption">Parcialmente nublado</div></div>
               </div>
               <div class="weather-stats"><div><small>MÍNIMA</small><strong>19°</strong></div><div><small>MÁXIMA</small><strong>29°</strong></div><div><small>CHUVA</small><strong>30%</strong></div></div>
+            </section>
+            <section class="view detail-view about-view" id="view-info" aria-label="Informações do relógio">
+              <div class="detail-heading"><button class="back-button" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none"><path d="M15 18 9 12l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>SOBRE O RELÓGIO</span></div>
+              <div class="about-content">
+                <div class="about-copy">
+                  <strong>JOÃO FELIX</strong>
+                  <p>Relógio ESP32-S3<br>Versão 1.0.0 · 08/12/2026</p>
+                  <p>Agradeço à minha família pelo apoio e aos meus amigos pelo conhecimento compartilhado.</p>
+                </div>
+                <div><img class="about-qr" alt="QR Code para abrir o configurador do relógio" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&amp;data=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjoaofxf-source%2FRelogio-ESP32S3%40main%2Fconfig.html"><p class="about-caption">Configurar pelo celular</p></div>
+              </div>
             </section>
           </div>
           <div class="led"><i></i> conectado &nbsp;·&nbsp; sinal forte</div>
@@ -287,7 +318,8 @@
     const descriptions = {
       home: ["Uma tela, tudo à vista.", "Hora e data ficam em destaque. Toque na temperatura para abrir a previsão ou no símbolo Wi-Fi para ver a conexão."],
       wifi: ["Detalhes da conexão.", "Rede conectada, endereço IP, gateway e intensidade do sinal em uma tela compacta."],
-      weather: ["Previsão de hoje.", "Temperatura atual, condição do tempo, mínima, máxima e probabilidade de chuva."]
+      weather: ["Previsão de hoje.", "Temperatura atual, condição do tempo, mínima, máxima e probabilidade de chuva."],
+      info: ["Sobre o relógio.", "Autor, versão, data do firmware e QR para abrir o configurador pelo celular."]
     };
     const frameBase = document.querySelector(".frame-base");
     const frameTrail = document.querySelector(".frame-trail");
@@ -328,6 +360,7 @@
     }
     document.querySelector("#wifi-open").addEventListener("click", () => showView("wifi"));
     document.querySelector("#weather-open").addEventListener("click", () => showView("weather"));
+    document.querySelector("#info-open").addEventListener("click", () => showView("info"));
     document.querySelectorAll(".back-button").forEach(button => button.addEventListener("click", () => showView("home")));
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") showView("home");

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101f26">
+  <title>Configurar relógio | ESP32-S3</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17272c;
+      --muted: #64777b;
+      --paper: #eff4f2;
+      --line: #d3e0df;
+      --cyan: #00a6c8;
+      --deep: #07536f;
+      --panel: #101f26;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+    header {
+      min-height: 66px; display: flex; align-items: center; justify-content: space-between;
+      padding: 12px clamp(18px, 5vw, 48px); border-bottom: 1px solid var(--line); background: #f9fbf8;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--panel); color: var(--cyan); }
+    .connection { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .connection::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9daeb0; }
+    .connection[data-connected="true"]::before { background: #139b77; }
+    main { width: min(680px, calc(100% - 32px)); margin: 28px auto 44px; }
+    h1 { margin: 0; font: 400 clamp(27px, 7vw, 36px)/1.12 Georgia, serif; }
+    .lede { max-width: 520px; margin: 8px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .connect-button, .save-button {
+      min-height: 48px; border: 0; border-radius: 5px; background: var(--deep); color: white;
+      padding: 0 18px; font: 700 14px "Trebuchet MS", sans-serif; cursor: pointer;
+    }
+    .connect-button { width: 100%; }
+    .connect-button:disabled, .save-button:disabled { opacity: .48; cursor: not-allowed; }
+    .section { margin-top: 21px; padding: 19px 0; border-top: 1px solid var(--line); }
+    .section h2 { margin: 0 0 14px; font: 400 19px/1.2 Georgia, serif; }
+    .field { display: grid; gap: 7px; margin: 14px 0; }
+    .field label, .field-title { color: #355056; font-size: 12px; font-weight: 700; }
+    .field input[type="text"], .field input[type="number"] {
+      width: 100%; min-height: 44px; border: 1px solid #bfd0cf; border-radius: 4px;
+      background: #fff; padding: 9px 11px; color: var(--ink); font: 15px "Trebuchet MS", sans-serif;
+    }
+    .range-row { display: grid; grid-template-columns: 1fr 54px; align-items: center; gap: 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); }
+    output { color: var(--deep); font: 700 15px "Courier New", monospace; text-align: center; }
+    .color-row { display: flex; align-items: center; gap: 12px; }
+    input[type="color"] { width: 52px; height: 42px; padding: 3px; border: 1px solid #bfd0cf; border-radius: 4px; background: white; }
+    .color-value { color: var(--muted); font: 13px "Courier New", monospace; }
+    .coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .hint { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .save-button { width: 100%; margin-top: 7px; background: #087c91; }
+    .status { min-height: 38px; margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .status[data-state="error"] { color: #a33d34; }
+    .status[data-state="success"] { color: #08745b; }
+    .compat { padding: 12px; border-left: 3px solid var(--cyan); background: #e2eeee; color: #355056; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 440px) {
+      header { padding-inline: 16px; }
+      main { margin-top: 23px; }
+      .section { margin-top: 17px; padding: 16px 0; }
+      .coordinates { gap: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="brand-mark">◷</span><span>RELÓGIO ESP32-S3</span></div>
+    <div class="connection" id="connection-state" data-connected="false">Desconectado</div>
+  </header>
+  <main>
+    <h1>Configurações</h1>
+    <p class="lede">Ajuste a aparência e a localização do relógio. As alterações são enviadas diretamente ao dispositivo por Bluetooth.</p>
+    <button class="connect-button" id="connect-button" type="button">Conectar ao relógio</button>
+    <p class="status" id="status" role="status" aria-live="polite">Conecte-se ao relógio para editar e salvar as preferências.</p>
+
+    <section class="section" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">Aparência</h2>
+      <div class="field">
+        <span class="field-title">Tamanho da hora</span>
+        <div class="range-row"><input id="clock-font" type="range" min="10" max="14" step="1" value="14"><output id="clock-font-value" for="clock-font">14</output></div>
+      </div>
+      <div class="field">
+        <span class="field-title">Tamanho da data</span>
+        <div class="range-row"><input id="date-font" type="range" min="2" max="5" step="1" value="4"><output id="date-font-value" for="date-font">4</output></div>
+      </div>
+      <div class="field">
+        <label for="accent-color">Cor de destaque</label>
+        <div class="color-row"><input id="accent-color" type="color" value="#00a6c8"><span class="color-value" id="accent-value">#00A6C8</span></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="location-heading">
+      <h2 id="location-heading">Localização do clima</h2>
+      <div class="field">
+        <label for="city">Cidade exibida</label>
+        <input id="city" type="text" maxlength="19" value="Sao Paulo" autocomplete="address-level2">
+      </div>
+      <div class="coordinates">
+        <div class="field"><label for="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="0.0001" value="-23.5505"></div>
+        <div class="field"><label for="longitude">Longitude</label><input id="longitude" type="number" min="-180" max="180" step="0.0001" value="-46.6333"></div>
+      </div>
+      <p class="hint">Use coordenadas decimais. Exemplo: São Paulo, latitude -23.5505 e longitude -46.6333.</p>
+    </section>
+
+    <div class="compat" id="compatibility"></div>
+    <button class="save-button" id="save-button" type="button" disabled>Salvar no relógio</button>
+  </main>
+  <script>
+    const SERVICE_UUID = "a11b0001-6f7a-4f4a-a534-4e8d1c6a9c01";
+    const CHARACTERISTICS = {
+      clockFont: "a11b0002-6f7a-4f4a-a534-4e8d1c6a9c01",
+      dateFont: "a11b0003-6f7a-4f4a-a534-4e8d1c6a9c01",
+      accent: "a11b0004-6f7a-4f4a-a534-4e8d1c6a9c01",
+      city: "a11b0005-6f7a-4f4a-a534-4e8d1c6a9c01",
+      latitude: "a11b0006-6f7a-4f4a-a534-4e8d1c6a9c01",
+      longitude: "a11b0007-6f7a-4f4a-a534-4e8d1c6a9c01"
+    };
+    const deviceName = "Relogio-ESP32S3";
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const connectButton = document.querySelector("#connect-button");
+    const saveButton = document.querySelector("#save-button");
+    const status = document.querySelector("#status");
+    const connectionState = document.querySelector("#connection-state");
+    const compatibility = document.querySelector("#compatibility");
+    let device;
+    let service;
+
+    function setStatus(message, state = "") {
+      status.textContent = message;
+      status.dataset.state = state;
+    }
+
+    function updateRangeOutput(input, output) {
+      document.querySelector(output).value = input.value;
+    }
+    document.querySelector("#clock-font").addEventListener("input", event => updateRangeOutput(event.target, "#clock-font-value"));
+    document.querySelector("#date-font").addEventListener("input", event => updateRangeOutput(event.target, "#date-font-value"));
+    document.querySelector("#accent-color").addEventListener("input", event => {
+      document.querySelector("#accent-value").textContent = event.target.value.toUpperCase();
+    });
+
+    if (navigator.bluetooth) {
+      compatibility.textContent = "Web Bluetooth disponível. Use o Chrome no Android ou outro navegador compatível e mantenha o Bluetooth ligado.";
+    } else {
+      compatibility.textContent = "Este navegador não oferece Web Bluetooth. Abra esta página em HTTPS no Chrome para Android.";
+      connectButton.disabled = true;
+    }
+
+    async function connectToClock() {
+      if (!navigator.bluetooth) throw new Error("Web Bluetooth indisponível neste navegador.");
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: deviceName }],
+        optionalServices: [SERVICE_UUID]
+      });
+      device.addEventListener("gattserverdisconnected", () => {
+        service = null;
+        connectionState.textContent = "Desconectado";
+        connectionState.dataset.connected = "false";
+        saveButton.disabled = true;
+        setStatus("Conexão Bluetooth encerrada.");
+      });
+      const server = await device.gatt.connect();
+      service = await server.getPrimaryService(SERVICE_UUID);
+      await loadDeviceSettings();
+      connectionState.textContent = device.name || "Conectado";
+      connectionState.dataset.connected = "true";
+      saveButton.disabled = false;
+      setStatus("Relógio conectado. Ajuste os campos e salve.", "success");
+    }
+
+    async function readSetting(name) {
+      const characteristic = await service.getCharacteristic(CHARACTERISTICS[name]);
+      const value = await characteristic.readValue();
+      return decoder.decode(value).trim();
+    }
+
+    async function loadDeviceSettings() {
+      const values = {};
+      for (const name of Object.keys(CHARACTERISTICS)) values[name] = await readSetting(name);
+      document.querySelector("#clock-font").value = values.clockFont;
+      document.querySelector("#date-font").value = values.dateFont;
+      updateRangeOutput(document.querySelector("#clock-font"), "#clock-font-value");
+      updateRangeOutput(document.querySelector("#date-font"), "#date-font-value");
+      if (/^#[0-9a-f]{6}$/i.test(values.accent)) {
+        document.querySelector("#accent-color").value = values.accent;
+        document.querySelector("#accent-value").textContent = values.accent.toUpperCase();
+      }
+      document.querySelector("#city").value = values.city;
+      document.querySelector("#latitude").value = values.latitude;
+      document.querySelector("#longitude").value = values.longitude;
+    }
+
+    async function writeSetting(name, value) {
+      const characteristic = await service.getCharacteristic(CHARACTERISTICS[name]);
+      await characteristic.writeValueWithResponse(encoder.encode(String(value)));
+    }
+
+    async function saveSettings() {
+      const cityInput = document.querySelector("#city").value.trim();
+      const city = cityInput.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "");
+      const cityBytes = encoder.encode(city);
+      if (!city || cityBytes.length > 19) throw new Error("O nome da cidade deve ter de 1 a 19 caracteres sem acentos.");
+      const latitude = Number(document.querySelector("#latitude").value);
+      const longitude = Number(document.querySelector("#longitude").value);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude inválida.");
+      if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new Error("Longitude inválida.");
+
+      saveButton.disabled = true;
+      setStatus("Enviando configurações ao relógio...");
+      const values = {
+        clockFont: document.querySelector("#clock-font").value,
+        dateFont: document.querySelector("#date-font").value,
+        accent: document.querySelector("#accent-color").value.toUpperCase(),
+        city,
+        latitude: latitude.toFixed(4),
+        longitude: longitude.toFixed(4)
+      };
+      for (const [name, value] of Object.entries(values)) {
+        await writeSetting(name, value);
+      }
+      setStatus("Configurações salvas no relógio.", "success");
+      saveButton.disabled = false;
+    }
+
+    connectButton.addEventListener("click", async () => {
+      connectButton.disabled = true;
+      try {
+        await connectToClock();
+      } catch (error) {
+        setStatus(error.message || "Não foi possível conectar ao relógio.", "error");
+      } finally {
+        connectButton.disabled = false;
+      }
+    });
+    saveButton.addEventListener("click", async () => {
+      try {
+        await saveSettings();
+      } catch (error) {
+        setStatus(error.message || "Não foi possível salvar as configurações.", "error");
+        saveButton.disabled = !service;
+      }
+    });
+  </script>
+</body>
+</html>

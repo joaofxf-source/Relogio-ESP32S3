@@ -132,6 +132,7 @@
       </div>
       <h2 id="appearance-heading">Aparência</h2>
       <div class="field"><label for="font-family">Fonte do relógio</label><select id="font-family"><option value="0">Arial</option><option value="1">Noto Sans (negrito)</option></select></div>
+      <div class="field"><label for="clock-color">Hora</label><div class="color-row"><input id="clock-color" type="color" value="#ffffff"><span class="color-value" id="clock-color-value">#FFFFFF</span></div></div>
       <div class="field"><label for="font-bold">Negrito</label><input id="font-bold" type="checkbox"></div>
       <div class="field">
         <span class="field-title">Tamanho da hora (px)</span>
@@ -154,7 +155,7 @@
         <div class="range-row"><input id="sync-font" type="range" min="12" max="40" step="2" value="20"><output id="sync-font-value" for="sync-font">20 px</output></div>
       </div>
       <div class="field">
-        <label for="accent-color">Hora e borda dos segundos</label>
+        <label for="accent-color">Borda dos segundos</label>
         <div class="color-row"><input id="accent-color" type="color" value="#00a6c8"><span class="color-value" id="accent-value">#00A6C8</span></div>
       </div>
       
@@ -215,7 +216,8 @@
       infoColor: "a11b0014-6f7a-4f4a-a534-4e8d1c6a9c01",
       locationMode: "a11b0015-6f7a-4f4a-a534-4e8d1c6a9c01",
       fontFamily: "a11b0016-6f7a-4f4a-a534-4e8d1c6a9c01",
-      fontBold: "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01"
+      fontBold: "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01",
+      clockColor: "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01"
     };
     const deviceName = "Relogio-ESP32S3";
     const encoder = new TextEncoder();
@@ -241,7 +243,7 @@
 
     function updatePreview() {
       document.querySelector("#preview-time").style.fontSize = `${Math.max(34, Number(document.querySelector("#clock-font").value) * .42)}px`;
-      document.querySelector("#preview-time").style.color = document.querySelector("#accent-color").value;
+      document.querySelector("#preview-time").style.color = document.querySelector("#clock-color").value;
       document.querySelector("#preview-date").style.fontSize = `${Math.max(12, Number(document.querySelector("#date-font").value) * .62)}px`;
       document.querySelector("#preview-date").style.color = document.querySelector("#date-color").value;
       document.querySelector("#preview-temperature").style.fontSize = `${Math.max(12, Number(document.querySelector("#temperature-font").value) * .75)}px`;
@@ -264,7 +266,7 @@
     document.querySelector("#weather-detail-font").addEventListener("input", event => updateRangeOutput(event.target, "#weather-detail-font-value"));
     document.querySelector("#latitude").addEventListener("input", () => { locationFromPhone = true; });
     document.querySelector("#longitude").addEventListener("input", () => { locationFromPhone = true; });
-    for (const id of ["accent-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color"]) {
+    for (const id of ["accent-color", "clock-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color"]) {
       document.querySelector(`#${id}`).addEventListener("input", event => {
         const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;
         document.querySelector(`#${outputId}`).textContent = event.target.value.toUpperCase();
@@ -278,7 +280,7 @@
         input.value = value;
         updateRangeOutput(input, `${selector}-value`);
       }
-      const defaultColors = { "accent-color": "#00a6c8", "date-color": "#ffffff", "temperature-color": "#ffffff", "city-color": "#ffffff", "sync-color": "#ffffff", "network-color": "#ffffff", "weather-color": "#ffffff", "info-color": "#ffffff" };
+      const defaultColors = { "accent-color": "#00a6c8", "clock-color": "#ffffff", "date-color": "#ffffff", "temperature-color": "#ffffff", "city-color": "#ffffff", "sync-color": "#ffffff", "network-color": "#ffffff", "weather-color": "#ffffff", "info-color": "#ffffff" };
       for (const [id, color] of Object.entries(defaultColors)) {
         document.querySelector(`#${id}`).value = color;
         const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;
@@ -366,7 +368,7 @@
       updateRangeOutput(document.querySelector("#sync-font"), "#sync-font-value");
       updateRangeOutput(document.querySelector("#network-font"), "#network-font-value");
       updateRangeOutput(document.querySelector("#weather-detail-font"), "#weather-detail-font-value");
-      const colors = { "accent-color": values.accent, "date-color": values.dateColor, "temperature-color": values.temperatureColor, "city-color": values.cityColor, "sync-color": values.syncColor, "network-color": values.networkColor, "weather-color": values.weatherColor, "info-color": values.infoColor };
+      const colors = { "accent-color": values.accent, "clock-color": values.clockColor, "date-color": values.dateColor, "temperature-color": values.temperatureColor, "city-color": values.cityColor, "sync-color": values.syncColor, "network-color": values.networkColor, "weather-color": values.weatherColor, "info-color": values.infoColor };
       for (const [id, color] of Object.entries(colors)) {
         if (/^#[0-9a-f]{6}$/i.test(color)) {
           document.querySelector(`#${id}`).value = color;
@@ -405,6 +407,7 @@
         fontFamily: document.querySelector("#font-family").value,
         fontBold: document.querySelector("#font-bold").checked ? "1" : "0",
         accent: document.querySelector("#accent-color").value.toUpperCase(),
+        clockColor: document.querySelector("#clock-color").value.toUpperCase(),
         dateColor: document.querySelector("#date-color").value.toUpperCase(),
         temperatureColor: document.querySelector("#temperature-color").value.toUpperCase(),
         cityColor: document.querySelector("#city-color").value.toUpperCase(),

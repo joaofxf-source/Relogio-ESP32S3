@@ -61,6 +61,7 @@
       width: 100%; min-height: 48px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe;
       padding: 10px 13px; color: var(--ink); font: 15px inherit; outline: none; transition: border-color .18s, box-shadow .18s;
     }
+    .field select { width: 100%; min-height: 48px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe; padding: 10px 13px; color: var(--ink); font: inherit; }
     .field input:focus, input[type="color"]:focus, input[type="range"]:focus-visible, button:focus-visible { outline: 3px solid rgba(0, 166, 200, .22); outline-offset: 2px; }
     .range-card { padding: 14px 15px; border: 1px solid #e1ebef; border-radius: 15px; background: #fbfdfe; }
     .range-card + .range-card { margin-top: 10px; }
@@ -126,7 +127,7 @@
         <span class="preview-label">Prévia</span>
         <span class="preview-time" id="preview-time">12:34</span>
         <span class="preview-date" id="preview-date">quarta-feira, 09 de dezembro</span>
-        <div class="preview-weather"><span class="preview-temperature" id="preview-temperature">24 °C</span><span class="preview-city" id="preview-city">Itaguaí - RJ</span></div>
+        <div class="preview-weather"><span class="preview-city" id="preview-city">Itaguaí - RJ</span><span class="preview-temperature" id="preview-temperature">24 °C</span></div>
         <span class="preview-sync" id="preview-sync">Sincronizando...</span>
       </div>
       <h2 id="appearance-heading">Aparência</h2>
@@ -154,6 +155,9 @@
         <label for="accent-color">Cor de destaque</label>
         <div class="color-row"><input id="accent-color" type="color" value="#00a6c8"><span class="color-value" id="accent-value">#00A6C8</span></div>
       </div>
+      <div class="field"><label for="accent-mode">Aplicar a cor em</label><select id="accent-mode"><option value="0">Todos os elementos da interface</option><option value="1">Somente relógio e borda dos segundos</option></select></div>
+      <div class="field"><span class="field-title">Tamanho das informações da rede (px)</span><div class="range-row"><input id="network-font" type="range" min="12" max="20" step="1" value="16"><output id="network-font-value" for="network-font">16 px</output></div></div>
+      <div class="field"><span class="field-title">Tamanho dos detalhes do clima (px)</span><div class="range-row"><input id="weather-detail-font" type="range" min="12" max="28" step="1" value="16"><output id="weather-detail-font-value" for="weather-detail-font">16 px</output></div></div>
     </section>
 
     <button class="secondary-button" id="reset-appearance" type="button">Restaurar tamanhos padrão</button>
@@ -164,15 +168,15 @@
       </div>
       <h2 id="location-heading">Localização do clima</h2>
       <div class="field">
-        <label for="city">Cidade exibida</label>
-        <input id="city" type="text" maxlength="19" value="Sao Paulo" autocomplete="address-level2">
+        <label for="city">Última localidade identificada</label>
+        <input id="city" type="text" maxlength="19" value="Itaguai" readonly aria-readonly="true">
       </div>
       <div class="coordinates">
-        <div class="field"><label for="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="0.0001" value="-23.5505"></div>
-        <div class="field"><label for="longitude">Longitude</label><input id="longitude" type="number" min="-180" max="180" step="0.0001" value="-46.6333"></div>
+        <div class="field"><label for="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="0.0001" value="-22.8522"></div>
+        <div class="field"><label for="longitude">Longitude</label><input id="longitude" type="number" min="-180" max="180" step="0.0001" value="-43.7753"></div>
       </div>
       <button class="location-button" id="use-location" type="button">Usar localização do telefone</button>
-      <p class="hint">Use coordenadas decimais. Exemplo: São Paulo, latitude -23.5505 e longitude -46.6333.</p>
+      <p class="hint">O clima é consultado pelas coordenadas. O relógio identifica automaticamente a cidade correspondente e a exibe ao lado da temperatura.</p>
     </section>
 
     <div class="compat" id="compatibility"></div>
@@ -189,7 +193,10 @@
       longitude: "a11b0007-6f7a-4f4a-a534-4e8d1c6a9c01",
       temperatureFont: "a11b0008-6f7a-4f4a-a534-4e8d1c6a9c01",
       cityFont: "a11b0009-6f7a-4f4a-a534-4e8d1c6a9c01",
-      syncFont: "a11b000a-6f7a-4f4a-a534-4e8d1c6a9c01"
+      syncFont: "a11b000a-6f7a-4f4a-a534-4e8d1c6a9c01",
+      networkFont: "a11b000b-6f7a-4f4a-a534-4e8d1c6a9c01",
+      weatherDetailFont: "a11b000c-6f7a-4f4a-a534-4e8d1c6a9c01",
+      accentMode: "a11b000d-6f7a-4f4a-a534-4e8d1c6a9c01"
     };
     const deviceName = "Relogio-ESP32S3";
     const encoder = new TextEncoder();
@@ -218,26 +225,36 @@
       document.querySelector("#preview-temperature").style.fontSize = `${Math.max(12, Number(document.querySelector("#temperature-font").value) * .75)}px`;
       document.querySelector("#preview-city").style.fontSize = `${Math.max(12, Number(document.querySelector("#city-font").value) * .75)}px`;
       document.querySelector("#preview-sync").style.fontSize = `${Math.max(11, Number(document.querySelector("#sync-font").value) * .6)}px`;
+      document.querySelector("#preview-city").style.fontSize = `${Math.max(10, Number(document.querySelector("#city-font").value) * .58)}px`;
+      const globalAccent = document.querySelector("#accent-mode").value === "0";
+      document.querySelector("#preview-city").style.color = globalAccent ? document.querySelector("#accent-color").value : "#9fc3cc";
+      document.querySelector("#preview-temperature").style.color = globalAccent ? document.querySelector("#accent-color").value : "#d9e9ed";
     }
     document.querySelector("#clock-font").addEventListener("input", event => updateRangeOutput(event.target, "#clock-font-value"));
     document.querySelector("#date-font").addEventListener("input", event => updateRangeOutput(event.target, "#date-font-value"));
     document.querySelector("#temperature-font").addEventListener("input", event => updateRangeOutput(event.target, "#temperature-font-value"));
     document.querySelector("#city-font").addEventListener("input", event => updateRangeOutput(event.target, "#city-font-value"));
     document.querySelector("#sync-font").addEventListener("input", event => updateRangeOutput(event.target, "#sync-font-value"));
+    document.querySelector("#network-font").addEventListener("input", event => updateRangeOutput(event.target, "#network-font-value"));
+    document.querySelector("#weather-detail-font").addEventListener("input", event => updateRangeOutput(event.target, "#weather-detail-font-value"));
     document.querySelector("#accent-color").addEventListener("input", event => {
       document.querySelector("#accent-value").textContent = event.target.value.toUpperCase();
       document.querySelector("#preview-time").style.color = event.target.value;
+      updatePreview();
     });
+    document.querySelector("#accent-mode").addEventListener("change", updatePreview);
     document.querySelector("#reset-appearance").addEventListener("click", () => {
-      const defaults = { "#clock-font": 120, "#date-font": 26, "#temperature-font": 20, "#city-font": 20, "#sync-font": 20 };
+      const defaults = { "#clock-font": 120, "#date-font": 26, "#temperature-font": 20, "#city-font": 20, "#sync-font": 20, "#network-font": 16, "#weather-detail-font": 16 };
       for (const [selector, value] of Object.entries(defaults)) {
         const input = document.querySelector(selector);
         input.value = value;
         updateRangeOutput(input, `${selector}-value`);
       }
       document.querySelector("#accent-color").value = "#00a6c8";
+      document.querySelector("#accent-mode").value = "0";
       document.querySelector("#accent-value").textContent = "#00A6C8";
       document.querySelector("#preview-time").style.color = "#00a6c8";
+      updatePreview();
       setStatus("Tamanhos padrão restaurados. Toque em salvar para aplicar ao relógio.");
     });
     document.querySelector("#use-location").addEventListener("click", () => {
@@ -305,19 +322,25 @@
       document.querySelector("#temperature-font").value = values.temperatureFont;
       document.querySelector("#city-font").value = values.cityFont;
       document.querySelector("#sync-font").value = values.syncFont;
+      document.querySelector("#network-font").value = values.networkFont;
+      document.querySelector("#weather-detail-font").value = values.weatherDetailFont;
       updateRangeOutput(document.querySelector("#clock-font"), "#clock-font-value");
       updateRangeOutput(document.querySelector("#date-font"), "#date-font-value");
       updateRangeOutput(document.querySelector("#temperature-font"), "#temperature-font-value");
       updateRangeOutput(document.querySelector("#city-font"), "#city-font-value");
       updateRangeOutput(document.querySelector("#sync-font"), "#sync-font-value");
+      updateRangeOutput(document.querySelector("#network-font"), "#network-font-value");
+      updateRangeOutput(document.querySelector("#weather-detail-font"), "#weather-detail-font-value");
       if (/^#[0-9a-f]{6}$/i.test(values.accent)) {
         document.querySelector("#accent-color").value = values.accent;
         document.querySelector("#accent-value").textContent = values.accent.toUpperCase();
         document.querySelector("#preview-time").style.color = values.accent;
       }
       document.querySelector("#city").value = values.city;
+      document.querySelector("#accent-mode").value = values.accentMode;
       document.querySelector("#latitude").value = values.latitude;
       document.querySelector("#longitude").value = values.longitude;
+      updatePreview();
     }
 
     async function writeSetting(name, value) {
@@ -326,10 +349,6 @@
     }
 
     async function saveSettings() {
-      const cityInput = document.querySelector("#city").value.trim();
-      const city = cityInput.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "");
-      const cityBytes = encoder.encode(city);
-      if (!city || cityBytes.length > 19) throw new Error("O nome da cidade deve ter de 1 a 19 caracteres sem acentos.");
       const latitude = Number(document.querySelector("#latitude").value);
       const longitude = Number(document.querySelector("#longitude").value);
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude inválida.");
@@ -343,8 +362,10 @@
         temperatureFont: document.querySelector("#temperature-font").value,
         cityFont: document.querySelector("#city-font").value,
         syncFont: document.querySelector("#sync-font").value,
+        networkFont: document.querySelector("#network-font").value,
+        weatherDetailFont: document.querySelector("#weather-detail-font").value,
+        accentMode: document.querySelector("#accent-mode").value,
         accent: document.querySelector("#accent-color").value.toUpperCase(),
-        city,
         latitude: latitude.toFixed(4),
         longitude: longitude.toFixed(4)
       };

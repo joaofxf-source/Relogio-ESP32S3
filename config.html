@@ -127,7 +127,7 @@
         <span class="preview-label">Prévia</span>
         <span class="preview-time" id="preview-time">12:34</span>
         <span class="preview-date" id="preview-date">quarta-feira, 09 de dezembro</span>
-        <div class="preview-weather"><span class="preview-city" id="preview-city">Itaguaí - RJ</span><span class="preview-temperature" id="preview-temperature">24 °C</span></div>
+        <div class="preview-weather"><span class="preview-city" id="preview-city">Regiao metropolitana</span><span class="preview-temperature" id="preview-temperature">24 °C</span></div>
         <span class="preview-sync" id="preview-sync">Sincronizando...</span>
       </div>
       <h2 id="appearance-heading">Aparência</h2>
@@ -144,7 +144,7 @@
         <div class="range-row"><input id="temperature-font" type="range" min="12" max="40" step="2" value="20"><output id="temperature-font-value" for="temperature-font">20 px</output></div>
       </div>
       <div class="field">
-        <span class="field-title">Tamanho da cidade (px)</span>
+        <span class="field-title">Tamanho da localidade (px)</span>
         <div class="range-row"><input id="city-font" type="range" min="12" max="40" step="2" value="20"><output id="city-font-value" for="city-font">20 px</output></div>
       </div>
       <div class="field">
@@ -152,12 +152,20 @@
         <div class="range-row"><input id="sync-font" type="range" min="12" max="40" step="2" value="20"><output id="sync-font-value" for="sync-font">20 px</output></div>
       </div>
       <div class="field">
-        <label for="accent-color">Cor de destaque</label>
+        <label for="accent-color">Hora e borda dos segundos</label>
         <div class="color-row"><input id="accent-color" type="color" value="#00a6c8"><span class="color-value" id="accent-value">#00A6C8</span></div>
       </div>
-      <div class="field"><label for="accent-mode">Aplicar a cor em</label><select id="accent-mode"><option value="0">Todos os elementos da interface</option><option value="1">Somente relógio e borda dos segundos</option></select></div>
+      
       <div class="field"><span class="field-title">Tamanho das informações da rede (px)</span><div class="range-row"><input id="network-font" type="range" min="12" max="20" step="1" value="16"><output id="network-font-value" for="network-font">16 px</output></div></div>
       <div class="field"><span class="field-title">Tamanho dos detalhes do clima (px)</span><div class="range-row"><input id="weather-detail-font" type="range" min="12" max="28" step="1" value="16"><output id="weather-detail-font-value" for="weather-detail-font">16 px</output></div></div>
+      <div class="field"><label for="date-color">Data</label><div class="color-row"><input id="date-color" type="color" value="#ffffff"><span class="color-value" id="date-color-value">#FFFFFF</span></div></div>
+      <div class="field"><label for="temperature-color">Temperatura</label><div class="color-row"><input id="temperature-color" type="color" value="#ffffff"><span class="color-value" id="temperature-color-value">#FFFFFF</span></div></div>
+      <div class="field"><label for="city-color">Localizacao</label><div class="color-row"><input id="city-color" type="color" value="#9c9c9c"><span class="color-value" id="city-color-value">#9C9C9C</span></div></div>
+      <div class="field"><label for="sync-color">Mensagem de sincronizacao</label><div class="color-row"><input id="sync-color" type="color" value="#9c9c9c"><span class="color-value" id="sync-color-value">#9C9C9C</span></div></div>
+      <div class="field"><label for="network-color">Wi-Fi e informacoes da rede</label><div class="color-row"><input id="network-color" type="color" value="#ffffff"><span class="color-value" id="network-color-value">#FFFFFF</span></div></div>
+      <div class="field"><label for="weather-color">Detalhes do clima</label><div class="color-row"><input id="weather-color" type="color" value="#9c9c9c"><span class="color-value" id="weather-color-value">#9C9C9C</span></div></div>
+      <div class="field"><label for="info-color">Icone e tela de informacoes</label><div class="color-row"><input id="info-color" type="color" value="#9c9c9c"><span class="color-value" id="info-color-value">#9C9C9C</span></div></div>
+
     </section>
 
     <button class="secondary-button" id="reset-appearance" type="button">Restaurar tamanhos padrão</button>
@@ -169,7 +177,7 @@
       <h2 id="location-heading">Localização do clima</h2>
       <div class="field">
         <label for="city">Última localidade identificada</label>
-        <input id="city" type="text" maxlength="19" value="Itaguai" readonly aria-readonly="true">
+        <input id="city" type="text" maxlength="24" value="Regiao metropolitana" readonly aria-readonly="true">
       </div>
       <div class="coordinates">
         <div class="field"><label for="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="0.0001" value="-22.8522"></div>
@@ -196,7 +204,14 @@
       syncFont: "a11b000a-6f7a-4f4a-a534-4e8d1c6a9c01",
       networkFont: "a11b000b-6f7a-4f4a-a534-4e8d1c6a9c01",
       weatherDetailFont: "a11b000c-6f7a-4f4a-a534-4e8d1c6a9c01",
-      accentMode: "a11b000d-6f7a-4f4a-a534-4e8d1c6a9c01"
+      dateColor: "a11b000e-6f7a-4f4a-a534-4e8d1c6a9c01",
+      temperatureColor: "a11b000f-6f7a-4f4a-a534-4e8d1c6a9c01",
+      cityColor: "a11b0010-6f7a-4f4a-a534-4e8d1c6a9c01",
+      syncColor: "a11b0011-6f7a-4f4a-a534-4e8d1c6a9c01",
+      networkColor: "a11b0012-6f7a-4f4a-a534-4e8d1c6a9c01",
+      weatherColor: "a11b0013-6f7a-4f4a-a534-4e8d1c6a9c01",
+      infoColor: "a11b0014-6f7a-4f4a-a534-4e8d1c6a9c01",
+      locationMode: "a11b0015-6f7a-4f4a-a534-4e8d1c6a9c01"
     };
     const deviceName = "Relogio-ESP32S3";
     const encoder = new TextEncoder();
@@ -208,6 +223,7 @@
     const compatibility = document.querySelector("#compatibility");
     let device;
     let service;
+    let locationFromPhone = false;
 
     function setStatus(message, state = "") {
       status.textContent = message;
@@ -221,14 +237,15 @@
 
     function updatePreview() {
       document.querySelector("#preview-time").style.fontSize = `${Math.max(34, Number(document.querySelector("#clock-font").value) * .42)}px`;
+      document.querySelector("#preview-time").style.color = document.querySelector("#accent-color").value;
       document.querySelector("#preview-date").style.fontSize = `${Math.max(12, Number(document.querySelector("#date-font").value) * .62)}px`;
+      document.querySelector("#preview-date").style.color = document.querySelector("#date-color").value;
       document.querySelector("#preview-temperature").style.fontSize = `${Math.max(12, Number(document.querySelector("#temperature-font").value) * .75)}px`;
+      document.querySelector("#preview-temperature").style.color = document.querySelector("#temperature-color").value;
       document.querySelector("#preview-city").style.fontSize = `${Math.max(12, Number(document.querySelector("#city-font").value) * .75)}px`;
       document.querySelector("#preview-sync").style.fontSize = `${Math.max(11, Number(document.querySelector("#sync-font").value) * .6)}px`;
-      document.querySelector("#preview-city").style.fontSize = `${Math.max(10, Number(document.querySelector("#city-font").value) * .58)}px`;
-      const globalAccent = document.querySelector("#accent-mode").value === "0";
-      document.querySelector("#preview-city").style.color = globalAccent ? document.querySelector("#accent-color").value : "#9fc3cc";
-      document.querySelector("#preview-temperature").style.color = globalAccent ? document.querySelector("#accent-color").value : "#d9e9ed";
+      document.querySelector("#preview-city").style.color = document.querySelector("#city-color").value;
+      document.querySelector("#preview-sync").style.color = document.querySelector("#sync-color").value;
     }
     document.querySelector("#clock-font").addEventListener("input", event => updateRangeOutput(event.target, "#clock-font-value"));
     document.querySelector("#date-font").addEventListener("input", event => updateRangeOutput(event.target, "#date-font-value"));
@@ -237,12 +254,15 @@
     document.querySelector("#sync-font").addEventListener("input", event => updateRangeOutput(event.target, "#sync-font-value"));
     document.querySelector("#network-font").addEventListener("input", event => updateRangeOutput(event.target, "#network-font-value"));
     document.querySelector("#weather-detail-font").addEventListener("input", event => updateRangeOutput(event.target, "#weather-detail-font-value"));
-    document.querySelector("#accent-color").addEventListener("input", event => {
-      document.querySelector("#accent-value").textContent = event.target.value.toUpperCase();
-      document.querySelector("#preview-time").style.color = event.target.value;
-      updatePreview();
-    });
-    document.querySelector("#accent-mode").addEventListener("change", updatePreview);
+    document.querySelector("#latitude").addEventListener("input", () => { locationFromPhone = true; });
+    document.querySelector("#longitude").addEventListener("input", () => { locationFromPhone = true; });
+    for (const id of ["accent-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color"]) {
+      document.querySelector(`#${id}`).addEventListener("input", event => {
+        const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;
+        document.querySelector(`#${outputId}`).textContent = event.target.value.toUpperCase();
+        updatePreview();
+      });
+    }
     document.querySelector("#reset-appearance").addEventListener("click", () => {
       const defaults = { "#clock-font": 120, "#date-font": 26, "#temperature-font": 20, "#city-font": 20, "#sync-font": 20, "#network-font": 16, "#weather-detail-font": 16 };
       for (const [selector, value] of Object.entries(defaults)) {
@@ -250,10 +270,12 @@
         input.value = value;
         updateRangeOutput(input, `${selector}-value`);
       }
-      document.querySelector("#accent-color").value = "#00a6c8";
-      document.querySelector("#accent-mode").value = "0";
-      document.querySelector("#accent-value").textContent = "#00A6C8";
-      document.querySelector("#preview-time").style.color = "#00a6c8";
+      const defaultColors = { "accent-color": "#00a6c8", "date-color": "#ffffff", "temperature-color": "#ffffff", "city-color": "#9c9c9c", "sync-color": "#9c9c9c", "network-color": "#ffffff", "weather-color": "#9c9c9c", "info-color": "#9c9c9c" };
+      for (const [id, color] of Object.entries(defaultColors)) {
+        document.querySelector(`#${id}`).value = color;
+        const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;
+        document.querySelector(`#${outputId}`).textContent = color.toUpperCase();
+      }
       updatePreview();
       setStatus("Tamanhos padrão restaurados. Toque em salvar para aplicar ao relógio.");
     });
@@ -268,6 +290,7 @@
       navigator.geolocation.getCurrentPosition(position => {
         document.querySelector("#latitude").value = position.coords.latitude.toFixed(4);
         document.querySelector("#longitude").value = position.coords.longitude.toFixed(4);
+        locationFromPhone = true;
         locationButton.disabled = false;
         locationButton.textContent = "Usar localização do telefone";
         setStatus("Coordenadas atualizadas. Confira a cidade e salve no relógio.", "success");
@@ -331,13 +354,16 @@
       updateRangeOutput(document.querySelector("#sync-font"), "#sync-font-value");
       updateRangeOutput(document.querySelector("#network-font"), "#network-font-value");
       updateRangeOutput(document.querySelector("#weather-detail-font"), "#weather-detail-font-value");
-      if (/^#[0-9a-f]{6}$/i.test(values.accent)) {
-        document.querySelector("#accent-color").value = values.accent;
-        document.querySelector("#accent-value").textContent = values.accent.toUpperCase();
-        document.querySelector("#preview-time").style.color = values.accent;
+      const colors = { "accent-color": values.accent, "date-color": values.dateColor, "temperature-color": values.temperatureColor, "city-color": values.cityColor, "sync-color": values.syncColor, "network-color": values.networkColor, "weather-color": values.weatherColor, "info-color": values.infoColor };
+      for (const [id, color] of Object.entries(colors)) {
+        if (/^#[0-9a-f]{6}$/i.test(color)) {
+          document.querySelector(`#${id}`).value = color;
+          const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;
+          document.querySelector(`#${outputId}`).textContent = color.toUpperCase();
+        }
       }
       document.querySelector("#city").value = values.city;
-      document.querySelector("#accent-mode").value = values.accentMode;
+      locationFromPhone = values.locationMode === "1";
       document.querySelector("#latitude").value = values.latitude;
       document.querySelector("#longitude").value = values.longitude;
       updatePreview();
@@ -364,8 +390,15 @@
         syncFont: document.querySelector("#sync-font").value,
         networkFont: document.querySelector("#network-font").value,
         weatherDetailFont: document.querySelector("#weather-detail-font").value,
-        accentMode: document.querySelector("#accent-mode").value,
         accent: document.querySelector("#accent-color").value.toUpperCase(),
+        dateColor: document.querySelector("#date-color").value.toUpperCase(),
+        temperatureColor: document.querySelector("#temperature-color").value.toUpperCase(),
+        cityColor: document.querySelector("#city-color").value.toUpperCase(),
+        syncColor: document.querySelector("#sync-color").value.toUpperCase(),
+        networkColor: document.querySelector("#network-color").value.toUpperCase(),
+        weatherColor: document.querySelector("#weather-color").value.toUpperCase(),
+        infoColor: document.querySelector("#info-color").value.toUpperCase(),
+        locationMode: locationFromPhone ? "1" : "0",
         latitude: latitude.toFixed(4),
         longitude: longitude.toFixed(4)
       };

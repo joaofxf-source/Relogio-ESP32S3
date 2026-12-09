@@ -67,11 +67,13 @@
     .range-card + .range-card { margin-top: 10px; }
     .range-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .range-row { display: grid; grid-template-columns: 1fr 64px; align-items: center; gap: 13px; margin-top: 11px; }
+    .size-color-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 8px; }
+    .size-color-row .range-row { grid-template-columns: minmax(0, 1fr) 54px; gap: 6px; margin-top: 0; }
     input[type="range"] { width: 100%; height: 28px; accent-color: var(--cyan); cursor: pointer; }
     output { display: grid; place-items: center; min-height: 31px; border-radius: 9px; background: #e7f7fa; color: var(--cyan-dark); font: 800 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .color-row { display: flex; align-items: center; gap: 12px; }
-    input[type="color"] { width: 56px; height: 46px; padding: 4px; border: 1px solid #c9d9e0; border-radius: 12px; background: white; cursor: pointer; }
-    .color-value { color: var(--muted); font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .color-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    input[type="color"] { width: 38px; height: 36px; flex: 0 0 38px; padding: 3px; border: 1px solid #c9d9e0; border-radius: 10px; background: white; cursor: pointer; }
+    .color-value { overflow: hidden; white-space: nowrap; color: var(--muted); font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
     .preview { display: grid; gap: 3px; margin: 18px 0 3px; padding: 18px; overflow: hidden; border-radius: 15px; background: #12242c; color: white; }
     .preview-label { color: #8ca8b0; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
     .preview-time { color: var(--cyan); font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -.07em; }
@@ -100,6 +102,8 @@
       .section-description { margin-top: 6px; }
       .coordinates { gap: 8px; }
       .range-row { grid-template-columns: 1fr 60px; gap: 9px; }
+      .size-color-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 5px; }
+      .size-color-row .range-row { grid-template-columns: minmax(0, 1fr) 48px; gap: 4px; }
       .preview-time { font-size: 42px; }
     }
   </style>
@@ -179,15 +183,15 @@
       </div>
       <h2 id="location-heading">Localização do clima</h2>
       <div class="field">
-        <label for="city">Última localidade identificada</label>
-        <input id="city" type="text" maxlength="24" value="Regiao metropolitana" readonly aria-readonly="true">
+        <label for="city">Nome da cidade exibida</label>
+        <input id="city" type="text" maxlength="19" value="Regiao metropolitana" placeholder="Ex.: Itaguaí">
       </div>
       <div class="coordinates">
         <div class="field"><label for="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="0.0001" value="-22.8522"></div>
         <div class="field"><label for="longitude">Longitude</label><input id="longitude" type="number" min="-180" max="180" step="0.0001" value="-43.7753"></div>
       </div>
       <button class="location-button" id="use-location" type="button">Usar localização do telefone</button>
-      <p class="hint">O clima é consultado pelas coordenadas. O relógio identifica automaticamente a cidade correspondente e a exibe ao lado da temperatura.</p>
+      <p class="hint">Você pode digitar o nome que será exibido. Ao usar a localização do telefone, o relógio identifica automaticamente a cidade pelas coordenadas.</p>
     </section>
 
     <div class="compat" id="compatibility"></div>
@@ -229,7 +233,7 @@
     const compatibility = document.querySelector("#compatibility");
     let device;
     let service;
-    let locationFromPhone = false;
+    let locationMode = "0";
 
     function setStatus(message, state = "") {
       status.textContent = message;
@@ -255,6 +259,26 @@
       const weight = document.querySelector("#font-bold").checked || document.querySelector("#font-family").value === "1" ? "700" : "400";
       for (const id of ["preview-time", "preview-date", "preview-temperature", "preview-city", "preview-sync"]) document.querySelector(`#${id}`).style.fontWeight = weight;
     }
+    function combineSizeAndColorControls() {
+      const pairs = [
+        ["clock-font", "clock-color"], ["date-font", "date-color"],
+        ["temperature-font", "temperature-color"], ["city-font", "city-color"],
+        ["sync-font", "sync-color"], ["network-font", "network-color"],
+        ["weather-detail-font", "weather-color"]
+      ];
+      for (const [sizeId, colorId] of pairs) {
+        const sizeInput = document.querySelector(`#${sizeId}`);
+        const colorInput = document.querySelector(`#${colorId}`);
+        const sizeField = sizeInput.closest(".field");
+        const colorField = colorInput.closest(".field");
+        const controls = document.createElement("div");
+        controls.className = "size-color-row";
+        controls.append(sizeInput.closest(".range-row"), colorInput.closest(".color-row"));
+        sizeField.append(controls);
+        colorField.remove();
+      }
+    }
+    combineSizeAndColorControls();
     document.querySelector("#clock-font").addEventListener("input", event => updateRangeOutput(event.target, "#clock-font-value"));
     document.querySelector("#date-font").addEventListener("input", event => updateRangeOutput(event.target, "#date-font-value"));
     document.querySelector("#temperature-font").addEventListener("input", event => updateRangeOutput(event.target, "#temperature-font-value"));
@@ -264,8 +288,9 @@
     document.querySelector("#font-bold").addEventListener("change", updatePreview);
     document.querySelector("#network-font").addEventListener("input", event => updateRangeOutput(event.target, "#network-font-value"));
     document.querySelector("#weather-detail-font").addEventListener("input", event => updateRangeOutput(event.target, "#weather-detail-font-value"));
-    document.querySelector("#latitude").addEventListener("input", () => { locationFromPhone = true; });
-    document.querySelector("#longitude").addEventListener("input", () => { locationFromPhone = true; });
+    document.querySelector("#latitude").addEventListener("input", () => { locationMode = "1"; });
+    document.querySelector("#longitude").addEventListener("input", () => { locationMode = "1"; });
+    document.querySelector("#city").addEventListener("input", () => { locationMode = "2"; });
     for (const id of ["accent-color", "clock-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color"]) {
       document.querySelector(`#${id}`).addEventListener("input", event => {
         const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;
@@ -302,7 +327,7 @@
       navigator.geolocation.getCurrentPosition(position => {
         document.querySelector("#latitude").value = position.coords.latitude.toFixed(4);
         document.querySelector("#longitude").value = position.coords.longitude.toFixed(4);
-        locationFromPhone = true;
+        locationMode = "1";
         locationButton.disabled = false;
         locationButton.textContent = "Usar localização do telefone";
         setStatus("Coordenadas atualizadas. Confira a cidade e salve no relógio.", "success");
@@ -377,7 +402,7 @@
         }
       }
       document.querySelector("#city").value = values.city;
-      locationFromPhone = values.locationMode === "1";
+      locationMode = values.locationMode;
       document.querySelector("#latitude").value = values.latitude;
       document.querySelector("#longitude").value = values.longitude;
       updatePreview();
@@ -391,6 +416,8 @@
     async function saveSettings() {
       const latitude = Number(document.querySelector("#latitude").value);
       const longitude = Number(document.querySelector("#longitude").value);
+      const city = document.querySelector("#city").value.trim();
+      if (!city) throw new Error("Digite o nome da cidade que será exibida.");
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude inválida.");
       if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new Error("Longitude inválida.");
 
@@ -415,7 +442,8 @@
         networkColor: document.querySelector("#network-color").value.toUpperCase(),
         weatherColor: document.querySelector("#weather-color").value.toUpperCase(),
         infoColor: document.querySelector("#info-color").value.toUpperCase(),
-        locationMode: locationFromPhone ? "1" : "0",
+        city,
+        locationMode,
         latitude: latitude.toFixed(4),
         longitude: longitude.toFixed(4)
       };

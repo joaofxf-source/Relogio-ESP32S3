@@ -226,6 +226,7 @@
     document.querySelector("#sync-font").addEventListener("input", event => updateRangeOutput(event.target, "#sync-font-value"));
     document.querySelector("#accent-color").addEventListener("input", event => {
       document.querySelector("#accent-value").textContent = event.target.value.toUpperCase();
+      document.querySelector("#preview-time").style.color = event.target.value;
     });
     document.querySelector("#reset-appearance").addEventListener("click", () => {
       const defaults = { "#clock-font": 120, "#date-font": 26, "#temperature-font": 20, "#city-font": 20, "#sync-font": 20 };
@@ -234,6 +235,9 @@
         input.value = value;
         updateRangeOutput(input, `${selector}-value`);
       }
+      document.querySelector("#accent-color").value = "#00a6c8";
+      document.querySelector("#accent-value").textContent = "#00A6C8";
+      document.querySelector("#preview-time").style.color = "#00a6c8";
       setStatus("Tamanhos padrão restaurados. Toque em salvar para aplicar ao relógio.");
     });
     document.querySelector("#use-location").addEventListener("click", () => {
@@ -309,6 +313,7 @@
       if (/^#[0-9a-f]{6}$/i.test(values.accent)) {
         document.querySelector("#accent-color").value = values.accent;
         document.querySelector("#accent-value").textContent = values.accent.toUpperCase();
+        document.querySelector("#preview-time").style.color = values.accent;
       }
       document.querySelector("#city").value = values.city;
       document.querySelector("#latitude").value = values.latitude;

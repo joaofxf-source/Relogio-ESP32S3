@@ -78,9 +78,6 @@
     .color-value { overflow: hidden; white-space: nowrap; color: var(--muted); font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
     .preview-shell { margin: 18px 0 20px; padding: 15px; border: 1px solid #dce8ec; border-radius: 17px; background: #f5f9fa; }
     .preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; color: #36525e; font-size: 12px; font-weight: 800; }
-    .preview-tabs { display: flex; gap: 6px; }
-    .preview-tab { min-height: 32px; padding: 0 10px; border: 1px solid #cbdde3; border-radius: 9px; background: white; color: #52707b; font: inherit; cursor: pointer; }
-    .preview-tab[aria-selected="true"] { border-color: var(--cyan); background: #e5f7fa; color: #08748b; }
     .screen-preview { display: none; width: 100%; height: auto; overflow: hidden; border-radius: 12px; background: #101820; box-shadow: 0 8px 22px rgba(19, 55, 74, .16); }
     .screen-preview.is-active { display: block; }
     .screen-preview text { font-family: Arial, sans-serif; }
@@ -129,7 +126,6 @@
       .wifi-entry-row { grid-template-columns: 1fr; gap: 0; }
       .preview-shell { padding: 10px; }
       .preview-heading { align-items: flex-start; flex-direction: column; }
-      .preview-tab { padding: 0 8px; }
     }
   </style>
 </head>
@@ -161,11 +157,6 @@
       <div class="preview-shell">
         <div class="preview-heading">
           <span>Prévia da tela real</span>
-          <div class="preview-tabs" role="tablist" aria-label="Telas da prévia">
-            <button class="preview-tab" type="button" role="tab" data-preview-tab="clock" aria-selected="true">Relógio</button>
-            <button class="preview-tab" type="button" role="tab" data-preview-tab="weather" aria-selected="false">Clima</button>
-            <button class="preview-tab" type="button" role="tab" data-preview-tab="wifi" aria-selected="false">Wi-Fi</button>
-          </div>
         </div>
         <svg class="screen-preview is-active" id="preview-screen-clock" data-preview-panel="clock" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do relógio">
           <rect width="480" height="320" fill="#101820"/>
@@ -182,42 +173,6 @@
             <path d="M-15 -3q15-14 30 0M-10 3q10-9 20 0M-5 9q5-5 10 0"/><circle cy="15" r="2" fill="#ffffff"/>
           </g>
           <circle cx="441" cy="47" r="14" fill="none" stroke="#ffffff" stroke-width="3"/><text x="441" y="54" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
-        </svg>
-        <svg class="screen-preview" id="preview-screen-weather" data-preview-panel="weather" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do clima">
-          <rect width="480" height="320" fill="#101820"/><rect width="480" height="54" fill="#1b2a32"/>
-          <path d="M16 27h22m-13-9-9 9 9 9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-          <text x="54" y="36" fill="#ffffff" font-size="22" font-weight="700">PREVISAO DE HOJE</text>
-          <g transform="translate(45 133)" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round">
-            <circle cx="25" cy="8" r="13"/><path d="M25-13v-8m-15 14-6-6m38 6 6-6"/>
-          </g>
-          <text id="preview-weather-temperature" class="preview-weather-temp" x="116" y="130" fill="#ffffff">24.0 C</text>
-          <text id="preview-weather-condition" class="preview-weather-detail" x="116" y="171" fill="#ffffff">Parcial nublado</text>
-          <text id="preview-weather-city" class="preview-weather-detail" x="116" y="202" fill="#ffffff">Reg. metropolitana</text>
-          <g id="preview-weather-cards" fill="#1b2a32">
-            <rect x="278" y="78" width="190" height="49" rx="7"/><rect x="278" y="136" width="190" height="49" rx="7"/><rect x="278" y="194" width="190" height="49" rx="7"/>
-          </g>
-          <g fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round">
-            <rect x="291" y="88" width="8" height="19" rx="4"/><circle cx="295" cy="110" r="4" fill="#ffffff"/><path d="M310 91v13m-4-4 4 4 4-4"/>
-            <rect x="291" y="146" width="8" height="19" rx="4"/><circle cx="295" cy="168" r="4" fill="#ffffff"/><path d="M310 164v-13m-4 4 4-4 4 4"/>
-            <path d="M290 216q8-9 16 0m-14 4h12m-9 6-2 4m6-4-2 4m6-4-2 4"/>
-          </g>
-          <g fill="#ffffff">
-            <text class="preview-weather-card-label" x="326" y="98">MINIMA</text><text id="preview-weather-min" class="preview-weather-card-value" x="326" y="119">18 C</text>
-            <text class="preview-weather-card-label" x="326" y="156">MAXIMA</text><text id="preview-weather-max" class="preview-weather-card-value" x="326" y="177">28 C</text>
-            <text class="preview-weather-card-label" x="326" y="214">CHUVA</text><text id="preview-weather-rain" class="preview-weather-card-value" x="326" y="235">10%</text>
-          </g>
-        </svg>
-        <svg class="screen-preview" id="preview-screen-wifi" data-preview-panel="wifi" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela Wi-Fi">
-          <rect width="480" height="320" fill="#101820"/><rect width="480" height="54" fill="#1b2a32"/>
-          <path d="M16 27h22m-13-9-9 9 9 9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-          <text x="54" y="36" fill="#ffffff" font-size="22" font-weight="700">WI-FI</text>
-          <g id="preview-wifi-content" fill="#ffffff">
-            <text class="preview-wifi-label" x="18" y="93">REDE CONECTADA</text><text id="preview-wifi-ssid" class="preview-wifi-value" x="18" y="126">Minha rede Wi-Fi</text>
-            <text class="preview-wifi-label" x="18" y="175">ENDERECO IP</text><text id="preview-wifi-ip" class="preview-wifi-value" x="18" y="205">192.168.1.100</text>
-            <text class="preview-wifi-label" x="270" y="175">SINAL</text><text id="preview-wifi-signal" class="preview-wifi-value" x="270" y="205">-54 dBm</text>
-            <text class="preview-wifi-label" x="18" y="247">GATEWAY</text><text id="preview-wifi-gateway" class="preview-wifi-value" x="18" y="277">192.168.1.1</text>
-            <text class="preview-wifi-label" x="270" y="247">ESTADO</text><text id="preview-wifi-status" class="preview-wifi-value" x="270" y="277">CONECTADO</text>
-          </g>
         </svg>
         <p class="preview-note">As telas mostram a disposição real do firmware. Tamanhos e cores acompanham as opções selecionadas.</p>
       </div>
@@ -265,6 +220,34 @@
     <button class="secondary-button" id="reset-appearance" type="button" data-settings-tab-panel="clock">Restaurar tamanhos padrão</button>
 
     <section class="section tab-hidden" id="climate-controls-panel" data-settings-tab-panel="climate" aria-labelledby="climate-controls-heading">
+      <div class="preview-shell">
+        <div class="preview-heading"><span>Prévia da tela do clima</span></div>
+        <svg class="screen-preview is-active" id="preview-screen-weather" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do clima">
+          <rect width="480" height="320" fill="#101820"/><rect width="480" height="54" fill="#1b2a32"/>
+          <path d="M16 27h22m-13-9-9 9 9 9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="54" y="36" fill="#ffffff" font-size="22" font-weight="700">PREVISAO DE HOJE</text>
+          <g transform="translate(45 133)" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round">
+            <circle cx="25" cy="8" r="13"/><path d="M25-13v-8m-15 14-6-6m38 6 6-6"/>
+          </g>
+          <text id="preview-weather-temperature" class="preview-weather-temp" x="116" y="130" fill="#ffffff">24.0 C</text>
+          <text id="preview-weather-condition" class="preview-weather-detail" x="116" y="171" fill="#ffffff">Parcial nublado</text>
+          <text id="preview-weather-city" class="preview-weather-detail" x="116" y="202" fill="#ffffff">Reg. metropolitana</text>
+          <g id="preview-weather-cards" fill="#1b2a32">
+            <rect x="278" y="78" width="190" height="49" rx="7"/><rect x="278" y="136" width="190" height="49" rx="7"/><rect x="278" y="194" width="190" height="49" rx="7"/>
+          </g>
+          <g fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round">
+            <rect x="291" y="88" width="8" height="19" rx="4"/><circle cx="295" cy="110" r="4" fill="#ffffff"/><path d="M310 91v13m-4-4 4 4 4-4"/>
+            <rect x="291" y="146" width="8" height="19" rx="4"/><circle cx="295" cy="168" r="4" fill="#ffffff"/><path d="M310 164v-13m-4 4 4-4 4 4"/>
+            <path d="M290 216q8-9 16 0m-14 4h12m-9 6-2 4m6-4-2 4m6-4-2 4"/>
+          </g>
+          <g fill="#ffffff">
+            <text class="preview-weather-card-label" x="326" y="98">MINIMA</text><text id="preview-weather-min" class="preview-weather-card-value" x="326" y="119">18 C</text>
+            <text class="preview-weather-card-label" x="326" y="156">MAXIMA</text><text id="preview-weather-max" class="preview-weather-card-value" x="326" y="177">28 C</text>
+            <text class="preview-weather-card-label" x="326" y="214">CHUVA</text><text id="preview-weather-rain" class="preview-weather-card-value" x="326" y="235">10%</text>
+          </g>
+        </svg>
+        <p class="preview-note">A prévia do clima acompanha a cidade, a temperatura, os detalhes e as cores configuradas nesta aba.</p>
+      </div>
       <h2 id="climate-controls-heading">Exibição do clima</h2>
       <div id="climate-controls"></div>
     </section>
@@ -287,6 +270,22 @@
     </section>
 
     <section class="section tab-hidden" id="wifi-settings" data-settings-tab-panel="wifi" aria-labelledby="wifi-heading">
+      <div class="preview-shell">
+        <div class="preview-heading"><span>Prévia da tela Wi-Fi</span></div>
+        <svg class="screen-preview is-active" id="preview-screen-wifi" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela Wi-Fi">
+          <rect width="480" height="320" fill="#101820"/><rect width="480" height="54" fill="#1b2a32"/>
+          <path d="M16 27h22m-13-9-9 9 9 9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="54" y="36" fill="#ffffff" font-size="22" font-weight="700">WI-FI</text>
+          <g id="preview-wifi-content" fill="#ffffff">
+            <text class="preview-wifi-label" x="18" y="93">REDE CONECTADA</text><text id="preview-wifi-ssid" class="preview-wifi-value" x="18" y="126">Minha rede Wi-Fi</text>
+            <text class="preview-wifi-label" x="18" y="175">ENDERECO IP</text><text id="preview-wifi-ip" class="preview-wifi-value" x="18" y="205">192.168.1.100</text>
+            <text class="preview-wifi-label" x="270" y="175">SINAL</text><text id="preview-wifi-signal" class="preview-wifi-value" x="270" y="205">-54 dBm</text>
+            <text class="preview-wifi-label" x="18" y="247">GATEWAY</text><text id="preview-wifi-gateway" class="preview-wifi-value" x="18" y="277">192.168.1.1</text>
+            <text class="preview-wifi-label" x="270" y="247">ESTADO</text><text id="preview-wifi-status" class="preview-wifi-value" x="270" y="277">CONECTADO</text>
+          </g>
+        </svg>
+        <p class="preview-note">A prévia da rede acompanha o tamanho da fonte e a cor configurados nesta aba.</p>
+      </div>
       <h2 id="wifi-heading">Redes Wi-Fi</h2>
       <p class="section-description">Adicione até cinco redes. As senhas ficam armazenadas no relógio e não são exibidas ao reconectar.</p>
       <div class="wifi-entry-row">
@@ -354,18 +353,6 @@
     }
     for (const button of document.querySelectorAll("[data-settings-tab-button]")) {
       button.addEventListener("click", () => activateSettingsTab(button.dataset.settingsTabButton));
-    }
-
-    function activatePreviewTab(tab) {
-      document.querySelectorAll("[data-preview-panel]").forEach(panel => {
-        panel.classList.toggle("is-active", panel.dataset.previewPanel === tab);
-      });
-      document.querySelectorAll("[data-preview-tab]").forEach(button => {
-        button.setAttribute("aria-selected", String(button.dataset.previewTab === tab));
-      });
-    }
-    for (const button of document.querySelectorAll("[data-preview-tab]")) {
-      button.addEventListener("click", () => activatePreviewTab(button.dataset.previewTab));
     }
 
     function setStatus(message, state = "") {

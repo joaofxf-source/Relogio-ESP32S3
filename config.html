@@ -63,6 +63,7 @@
       width: 100%; min-height: 48px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe;
       padding: 10px 13px; color: var(--ink); font: 15px inherit; outline: none; transition: border-color .18s, box-shadow .18s;
     }
+    .field input[type="time"] { width: 100%; min-height: 44px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe; padding: 8px 10px; color: var(--ink); font: 15px inherit; }
     .field select { width: 100%; min-height: 48px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe; padding: 10px 13px; color: var(--ink); font: inherit; }
     .field input:focus, input[type="color"]:focus, input[type="range"]:focus-visible, button:focus-visible { outline: 3px solid rgba(0, 166, 200, .22); outline-offset: 2px; }
     .range-card { padding: 14px 15px; border: 1px solid #e1ebef; border-radius: 15px; background: #fbfdfe; }
@@ -107,6 +108,16 @@
     .tab-button[aria-selected="true"] { background: white; color: var(--deep); box-shadow: 0 3px 10px rgba(19,55,74,.10); }
     .tab-hidden { display: none !important; }
     .wifi-entry-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .push-times-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .calendar-theme-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .calendar-preview { max-width:480px; margin:0 auto; padding:18px; border-radius:16px; background:#101820; color:#fff; }
+    .calendar-preview-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+    .calendar-preview-header button { border:0; background:#263740; color:#fff; border-radius:8px; padding:8px 12px; cursor:pointer; }
+    .calendar-preview-title { flex:1; text-align:center; font-weight:700; }
+    .calendar-preview-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+    .calendar-preview-day { aspect-ratio:1; position:relative; display:grid; place-items:center; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; }
+    .calendar-preview-day.has-event::after { content:""; position:absolute; bottom:3px; width:4px; height:4px; border-radius:50%; background:var(--event-color,#64d9b4); }
+    .calendar-preview-day.selected { outline:2px solid var(--event-color,#64d9b4); }
     .wifi-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
     .wifi-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #f8fbfc; font-size: 13px; font-weight: 700; }
     .wifi-list button { min-height: 32px; padding: 0 10px; border: 1px solid #e6c3bd; border-radius: 8px; background: white; color: var(--danger); font-weight: 700; }
@@ -171,8 +182,11 @@
           <g transform="translate(166 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="-11" y="-11" width="22" height="22" rx="3"/><path d="M-11 -4h22M-5 -14v6M5 -14v6M-5 1h4m3 0h4M-5 6h4"/>
           </g>
-          <g transform="translate(236 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M-10 8h20l-2-3v-6a8 8 0 0 0-16 0v6zM-4 12a4 4 0 0 0 8 0M0 -14v3"/>
+          <g transform="translate(208 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-9 8h18M-7 7l2-12a5 5 0 0 1 10 0L7 7M-2 12a2 2 0 0 0 4 0"/>
+          </g>
+          <g transform="translate(260 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle r="13"/><path d="M0 -9v9l6 3M0 -13v2M13 0h-2M0 13v-2M-13 0h2"/>
           </g>
           <g transform="translate(432 266)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <path d="M-15 -3q15-14 30 0M-10 3q10-9 20 0M-5 9q5-5 10 0"/><circle cy="15" r="2" fill="#ffffff"/>
@@ -307,6 +321,30 @@
     <section class="section tab-hidden" id="calendar-settings" data-settings-tab-panel="calendar" aria-labelledby="calendar-heading">
       <div class="section-heading"><p class="section-description">Cadastre até oito eventos. No dia marcado, o relógio mostra um lembrete na tela inicial.</p></div>
       <h2 id="calendar-heading">Eventos do calendário</h2>
+      <h3>Prévia e aparência do calendário</h3>
+      <p class="hint">Toque em um dia na prévia para selecionar a data do evento.</p>
+      <div class="calendar-preview" id="calendar-preview" aria-label="Prévia interativa do calendário">
+        <div class="calendar-preview-header"><button id="calendar-preview-prev" type="button" aria-label="Mês anterior">‹</button><div class="calendar-preview-title" id="calendar-preview-title"></div><button id="calendar-preview-next" type="button" aria-label="Próximo mês">›</button></div>
+        <div class="calendar-preview-grid" id="calendar-preview-grid"></div>
+      </div>
+      <div class="calendar-theme-grid">
+        <div class="field"><label for="calendar-month-font">Tamanho do mês (px)</label><input id="calendar-month-font" type="range" min="14" max="32" value="21"></div>
+        <div class="field"><label for="calendar-week-font">Tamanho dos dias da semana (px)</label><input id="calendar-week-font" type="range" min="10" max="20" value="13"></div>
+        <div class="field"><label for="calendar-day-font">Tamanho dos dias (px)</label><input id="calendar-day-font" type="range" min="12" max="28" value="16"></div>
+        <div class="field"><label for="calendar-month-color">Cor do mês</label><input id="calendar-month-color" type="color" value="#ffffff"></div>
+        <div class="field"><label for="calendar-week-color">Cor dos dias da semana</label><input id="calendar-week-color" type="color" value="#a8b6c0"></div>
+        <div class="field"><label for="calendar-day-color">Cor dos dias</label><input id="calendar-day-color" type="color" value="#ffffff"></div>
+        <div class="field"><label for="calendar-event-color">Cor de hoje e eventos</label><input id="calendar-event-color" type="color" value="#64d9b4"></div>
+      </div>
+      <h3>Alarmes visuais</h3>
+      <p class="hint">O visor pisca no horário definido. Toque uma vez em qualquer ponto para dispensar sem abrir um menu.</p>
+      <div class="push-times-grid">
+        <div class="field"><label for="alarm-time-1">Alarme 1</label><input id="alarm-time-1" type="time"></div>
+        <div class="field"><label for="alarm-time-2">Alarme 2</label><input id="alarm-time-2" type="time"></div>
+        <div class="field"><label for="alarm-time-3">Alarme 3</label><input id="alarm-time-3" type="time"></div>
+        <div class="field"><label for="alarm-time-4">Alarme 4</label><input id="alarm-time-4" type="time"></div>
+      </div>
+      <h3>Eventos e notificações</h3>
       <div class="wifi-entry-row">
         <div class="field"><label for="event-date">Data</label><input id="event-date" type="date"></div>
         <div class="field"><label for="event-title">Evento</label><input id="event-title" type="text" maxlength="32" placeholder="Ex.: Aniversário"></div>
@@ -314,13 +352,22 @@
       <button class="add-network-button" id="add-calendar-event" type="button">Adicionar evento</button>
       <ul class="wifi-list" id="calendar-event-list" aria-live="polite"></ul>
       <div class="field"><label for="calendar-reminder">Lembrete no relógio</label><input id="calendar-reminder" type="checkbox" checked></div>
+      <h3>Horários dos avisos</h3>
+      <p class="hint">Escolha até quatro horários. O relógio enviará os eventos de hoje em cada horário definido.</p>
+      <div class="push-times-grid">
+        <div class="field"><label for="push-time-1">Horário 1</label><input id="push-time-1" type="time" value="08:00"></div>
+        <div class="field"><label for="push-time-2">Horário 2</label><input id="push-time-2" type="time"></div>
+        <div class="field"><label for="push-time-3">Horário 3</label><input id="push-time-3" type="time"></div>
+        <div class="field"><label for="push-time-4">Horário 4</label><input id="push-time-4" type="time"></div>
+      </div>
       <div class="field"><label for="push-enabled">Enviar lembrete push para os celulares inscritos</label><input id="push-enabled" type="checkbox"></div>
       <div class="field"><label for="ntfy-topic">Tópico de notificação (mantenha privado)</label><input id="ntfy-topic" type="text" maxlength="64" autocomplete="off" spellcheck="false"></div>
       <div class="wifi-entry-row">
         <button class="add-network-button" id="copy-ntfy-topic" type="button">Copiar tópico</button>
         <button class="add-network-button" id="test-ntfy-push" type="button">Testar push</button>
       </div>
-      <p class="hint">Configuração simples: instale o app ntfy, assine este mesmo tópico em cada celular e permita notificações. O relógio envia os eventos do dia às 8h, quando está conectado à internet. O tópico funciona como uma chave: qualquer pessoa que o descobrir pode ler ou publicar mensagens nele. Os títulos dos eventos são enviados ao serviço ntfy.</p>
+      <p class="hint">Sem instalar aplicativo: abra o <a href="https://ntfy.sh/app" target="_blank" rel="noopener">ntfy no navegador</a>, assine este mesmo tópico e permita notificações do navegador. Para receber com a página fechada, ative as notificações em segundo plano nas configurações do ntfy quando o navegador permitir; caso contrário, mantenha a aba aberta. No iPhone, push em segundo plano pode exigir adicionar o site à tela inicial. A página do sininho no relógio continua disponível sem depender do telefone.</p>
+      <p class="hint">O relógio envia os eventos de hoje nos horários definidos, quando conectado à internet. O tópico funciona como uma chave: qualquer pessoa que o descobrir pode ler ou publicar mensagens nele. Os títulos dos eventos são enviados ao serviço ntfy.</p>
       <p class="hint">SMS não está incluído: exige um provedor de mensagens e cobrança por envio.</p>
     </section>
 
@@ -359,7 +406,16 @@
       clockColor: "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarNotify: "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01",
       ntfyTopic: "a11b001e-6f7a-4f4a-a534-4e8d1c6a9c01",
-      pushEnabled: "a11b001f-6f7a-4f4a-a534-4e8d1c6a9c01"
+      pushEnabled: "a11b001f-6f7a-4f4a-a534-4e8d1c6a9c01",
+      pushSchedule: "a11b0022-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmSchedule: "a11b0023-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarMonthFont: "a11b0024-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarWeekFont: "a11b0025-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarDayFont: "a11b0026-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarMonthColor: "a11b0027-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarWeekColor: "a11b0028-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarDayColor: "a11b0029-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarEventColor: "a11b002a-6f7a-4f4a-a534-4e8d1c6a9c01"
     };
     const deviceName = "Relogio-ESP32S3";
     const encoder = new TextEncoder();
@@ -374,6 +430,32 @@
     let locationMode = "0";
     const pendingWifiNetworks = [];
     let calendarEvents = [];
+    let previewCalendarDate = new Date();
+    function renderCalendarPreview() {
+      const grid = document.querySelector("#calendar-preview-grid");
+      const title = document.querySelector("#calendar-preview-title");
+      const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+      const month = previewCalendarDate.getMonth(), year = previewCalendarDate.getFullYear();
+      title.textContent = `${monthNames[month]} ${year}`;
+      title.style.fontSize = `${document.querySelector("#calendar-month-font").value}px`;
+      title.style.color = document.querySelector("#calendar-month-color").value;
+      grid.replaceChildren(); grid.style.setProperty("--event-color", document.querySelector("#calendar-event-color").value);
+      for (const label of ["D", "S", "T", "Q", "Q", "S", "S"]) { const el = document.createElement("span"); el.textContent = label; el.style.cssText = `font-size:${document.querySelector("#calendar-week-font").value}px;color:${document.querySelector("#calendar-week-color").value}`; grid.append(el); }
+      const offset = new Date(year, month, 1).getDay(), days = new Date(year, month + 1, 0).getDate();
+      for (let blank = 0; blank < offset; blank++) grid.append(document.createElement("span"));
+      for (let day = 1; day <= days; day++) {
+        const button = document.createElement("button"); button.type = "button"; button.className = "calendar-preview-day"; button.textContent = day;
+        const date = `${year}-${String(month + 1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+        button.style.fontSize = `${document.querySelector("#calendar-day-font").value}px`; button.style.color = document.querySelector("#calendar-day-color").value;
+        if (calendarEvents.some(item => item.date === date)) button.classList.add("has-event");
+        if (document.querySelector("#event-date").value === date) button.classList.add("selected");
+        button.addEventListener("click", () => { document.querySelector("#event-date").value = date; renderCalendarPreview(); }); grid.append(button);
+      }
+    }
+    document.querySelector("#calendar-preview-prev").addEventListener("click", () => { previewCalendarDate.setMonth(previewCalendarDate.getMonth()-1); renderCalendarPreview(); });
+    document.querySelector("#calendar-preview-next").addEventListener("click", () => { previewCalendarDate.setMonth(previewCalendarDate.getMonth()+1); renderCalendarPreview(); });
+    for (const id of ["calendar-month-font","calendar-week-font","calendar-day-font","calendar-month-color","calendar-week-color","calendar-day-color","calendar-event-color"]) document.querySelector(`#${id}`).addEventListener("input", renderCalendarPreview);
+    renderCalendarPreview();
 
     function activateSettingsTab(tab) {
       document.querySelectorAll("[data-settings-tab-panel]").forEach(panel => {
@@ -495,6 +577,7 @@
     function renderCalendarEvents() {
       const list = document.querySelector("#calendar-event-list");
       list.replaceChildren();
+      renderCalendarPreview();
       if (!calendarEvents.length) {
         const empty = document.createElement("li");
         empty.textContent = "Nenhum evento cadastrado";
@@ -658,6 +741,15 @@
       document.querySelector("#calendar-reminder").checked = values.calendarNotify !== "0";
       document.querySelector("#ntfy-topic").value = values.ntfyTopic;
       document.querySelector("#push-enabled").checked = values.pushEnabled === "1";
+      const pushTimes = values.pushSchedule.split(",");
+      const alarmTimes = values.alarmSchedule.split(",");
+      for (let i = 0; i < 4; i++) {
+        document.querySelector(`#push-time-${i + 1}`).value = pushTimes[i] || "";
+        document.querySelector(`#alarm-time-${i + 1}`).value = alarmTimes[i] || "";
+      }
+      for (const [id, key] of [["calendar-month-font", "calendarMonthFont"], ["calendar-week-font", "calendarWeekFont"], ["calendar-day-font", "calendarDayFont"]]) document.querySelector(`#${id}`).value = values[key];
+      for (const [id, key] of [["calendar-month-color", "calendarMonthColor"], ["calendar-week-color", "calendarWeekColor"], ["calendar-day-color", "calendarDayColor"], ["calendar-event-color", "calendarEventColor"]]) if (/^#[0-9a-f]{6}$/i.test(values[key])) document.querySelector(`#${id}`).value = values[key];
+      renderCalendarPreview();
       document.querySelector("#clock-font").value = values.clockFont;
       document.querySelector("#date-font").value = values.dateFont;
       document.querySelector("#temperature-font").value = values.temperatureFont;
@@ -699,6 +791,10 @@
       const longitude = Number(document.querySelector("#longitude").value);
       const city = document.querySelector("#city").value.trim();
       const ntfyTopic = document.querySelector("#ntfy-topic").value.trim();
+      const collectTimes = prefix => [...document.querySelectorAll(`[id^="${prefix}-time-"]`)].map(input => input.value).filter(Boolean).sort();
+      const pushTimes = [...new Set(collectTimes("push"))];
+      const alarmTimes = [...new Set(collectTimes("alarm"))];
+      if (document.querySelector("#push-enabled").checked && !pushTimes.length) throw new Error("Defina pelo menos um horário para as notificações push.");
       if (!city) throw new Error("Digite o nome da cidade que será exibida.");
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(ntfyTopic)) throw new Error("O tópico deve ter de 8 a 64 caracteres: letras, números, hífen ou sublinhado.");
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude inválida.");
@@ -731,7 +827,16 @@
         longitude: longitude.toFixed(4),
         calendarNotify: document.querySelector("#calendar-reminder").checked ? "1" : "0",
         ntfyTopic,
-        pushEnabled: document.querySelector("#push-enabled").checked ? "1" : "0"
+        pushEnabled: document.querySelector("#push-enabled").checked ? "1" : "0",
+        pushSchedule: pushTimes.join(","),
+        alarmSchedule: alarmTimes.join(","),
+        calendarMonthFont: document.querySelector("#calendar-month-font").value,
+        calendarWeekFont: document.querySelector("#calendar-week-font").value,
+        calendarDayFont: document.querySelector("#calendar-day-font").value,
+        calendarMonthColor: document.querySelector("#calendar-month-color").value.toUpperCase(),
+        calendarWeekColor: document.querySelector("#calendar-week-color").value.toUpperCase(),
+        calendarDayColor: document.querySelector("#calendar-day-color").value.toUpperCase(),
+        calendarEventColor: document.querySelector("#calendar-event-color").value.toUpperCase()
       };
       for (const [name, value] of Object.entries(values)) {
         await writeSetting(name, value);

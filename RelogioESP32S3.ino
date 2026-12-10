@@ -84,7 +84,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "5.1";
+const char* FIRMWARE_VERSION = "6.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/8c256b0cc1784c2310e98e1332759dc06fed84c3/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -120,6 +120,15 @@ const char* BLE_CALENDAR_NOTIFY_UUID = "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_NTFY_TOPIC_UUID = "a11b001e-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_NTFY_ENABLED_UUID = "a11b001f-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_NTFY_TEST_UUID = "a11b0020-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_PUSH_SCHEDULE_UUID = "a11b0022-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_ALARM_SCHEDULE_UUID = "a11b0023-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_MONTH_FONT_UUID = "a11b0024-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_WEEK_FONT_UUID = "a11b0025-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_DAY_FONT_UUID = "a11b0026-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_MONTH_COLOR_UUID = "a11b0027-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_WEEK_COLOR_UUID = "a11b0028-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_DAY_COLOR_UUID = "a11b0029-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CAL_EVENT_COLOR_UUID = "a11b002a-6f7a-4f4a-a534-4e8d1c6a9c01";
 static const char NTFY_ROOT_CA[] PROGMEM = R"CERT(-----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
 TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
@@ -182,6 +191,15 @@ BLECharacteristic* bleCalendarNotify = nullptr;
 BLECharacteristic* bleNtfyTopic = nullptr;
 BLECharacteristic* bleNtfyEnabled = nullptr;
 BLECharacteristic* bleNtfyTest = nullptr;
+BLECharacteristic* blePushSchedule = nullptr;
+BLECharacteristic* bleAlarmSchedule = nullptr;
+BLECharacteristic* bleCalendarMonthFont = nullptr;
+BLECharacteristic* bleCalendarWeekFont = nullptr;
+BLECharacteristic* bleCalendarDayFont = nullptr;
+BLECharacteristic* bleCalendarMonthColor = nullptr;
+BLECharacteristic* bleCalendarWeekColor = nullptr;
+BLECharacteristic* bleCalendarDayColor = nullptr;
+BLECharacteristic* bleCalendarEventColor = nullptr;
 QueueHandle_t bleSettingsQueue = nullptr;
 volatile bool bleClientConnected = false;
 bool lastBLEInfoState = false;
@@ -221,7 +239,16 @@ enum BLESetting : uint8_t {
   BLE_SETTING_CALENDAR_NOTIFY,
   BLE_SETTING_NTFY_TOPIC,
   BLE_SETTING_NTFY_ENABLED,
-  BLE_SETTING_NTFY_TEST
+  BLE_SETTING_NTFY_TEST,
+  BLE_SETTING_PUSH_SCHEDULE,
+  BLE_SETTING_ALARM_SCHEDULE,
+  BLE_SETTING_CAL_MONTH_FONT,
+  BLE_SETTING_CAL_WEEK_FONT,
+  BLE_SETTING_CAL_DAY_FONT,
+  BLE_SETTING_CAL_MONTH_COLOR,
+  BLE_SETTING_CAL_WEEK_COLOR,
+  BLE_SETTING_CAL_DAY_COLOR,
+  BLE_SETTING_CAL_EVENT_COLOR
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -257,10 +284,19 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_NTFY_TOPIC_UUID) message.setting = BLE_SETTING_NTFY_TOPIC;
     else if (uuid == BLE_NTFY_ENABLED_UUID) message.setting = BLE_SETTING_NTFY_ENABLED;
     else if (uuid == BLE_NTFY_TEST_UUID) message.setting = BLE_SETTING_NTFY_TEST;
+    else if (uuid == BLE_PUSH_SCHEDULE_UUID) message.setting = BLE_SETTING_PUSH_SCHEDULE;
+    else if (uuid == BLE_ALARM_SCHEDULE_UUID) message.setting = BLE_SETTING_ALARM_SCHEDULE;
+    else if (uuid == BLE_CAL_MONTH_FONT_UUID) message.setting = BLE_SETTING_CAL_MONTH_FONT;
+    else if (uuid == BLE_CAL_WEEK_FONT_UUID) message.setting = BLE_SETTING_CAL_WEEK_FONT;
+    else if (uuid == BLE_CAL_DAY_FONT_UUID) message.setting = BLE_SETTING_CAL_DAY_FONT;
+    else if (uuid == BLE_CAL_MONTH_COLOR_UUID) message.setting = BLE_SETTING_CAL_MONTH_COLOR;
+    else if (uuid == BLE_CAL_WEEK_COLOR_UUID) message.setting = BLE_SETTING_CAL_WEEK_COLOR;
+    else if (uuid == BLE_CAL_DAY_COLOR_UUID) message.setting = BLE_SETTING_CAL_DAY_COLOR;
+    else if (uuid == BLE_CAL_EVENT_COLOR_UUID) message.setting = BLE_SETTING_CAL_EVENT_COLOR;
     else return;
 
     String value = characteristic->getValue();
-    if (value.isEmpty() || value.length() >= sizeof(message.value)) return;
+    if ((value.isEmpty() && uuid != BLE_ALARM_SCHEDULE_UUID && uuid != BLE_PUSH_SCHEDULE_UUID) || value.length() >= sizeof(message.value)) return;
     value.toCharArray(message.value, sizeof(message.value));
     if (bleSettingsQueue) xQueueSend(bleSettingsQueue, &message, 0);
   }
@@ -317,9 +353,24 @@ bool locationNeedsLookup = true;
 bool calendarReminderEnabled = true;
 bool pushNotificationsEnabled = false;
 bool ntfyTestRequested = false;
+bool alarmActive = false;
+bool alarmInvertPhase = false;
+String alarmScheduleTimes;
+String lastAlarmMarker;
+unsigned long lastAlarmBlinkMs = 0;
 String ntfyTopic;
-String lastCalendarPushDate;
+String lastCalendarPushMarker;
 unsigned long lastCalendarPushAttemptMs = 0;
+unsigned long calendarPushRetryDelayMs = 300000UL;
+String pushNotificationTimes = "08:00";
+String calendarNotificationScreenDate;
+uint8_t calendarMonthFontSize = 21;
+uint8_t calendarWeekdayFontSize = 13;
+uint8_t calendarDayFontSize = 16;
+uint16_t calendarMonthColor = COLOR_WHITE;
+uint16_t calendarWeekdayColor = COLOR_MUTED;
+uint16_t calendarDayColor = COLOR_WHITE;
+uint16_t calendarEventColor = COLOR_MINT;
 bool wifiAttemptActive = false;
 bool wifiWasConnected = false;
 int wifiAttemptIndex = 0;
@@ -734,6 +785,27 @@ bool isValidNtfyTopic(const String& topic) {
   return true;
 }
 
+bool isValidPushSchedule(const String& schedule) {
+  if (schedule.isEmpty()) return true;
+  int start = 0;
+  int previousMinute = -1;
+  uint8_t count = 0;
+  while (start < schedule.length()) {
+    int end = schedule.indexOf(',', start);
+    if (end < 0) end = schedule.length();
+    String value = schedule.substring(start, end);
+    if (value.length() != 5 || value[2] != ':' || !isDigit(value[0]) || !isDigit(value[1]) || !isDigit(value[3]) || !isDigit(value[4])) return false;
+    int hour = value.substring(0, 2).toInt();
+    int minute = value.substring(3, 5).toInt();
+    int totalMinutes = hour * 60 + minute;
+    if (hour > 23 || minute > 59 || totalMinutes <= previousMinute) return false;
+    previousMinute = totalMinutes;
+    if (++count > 4) return false;
+    start = end + 1;
+  }
+  return count > 0;
+}
+
 bool sendNtfyMessage(const String& message, const char* title) {
   if (WiFi.status() != WL_CONNECTED || !isValidNtfyTopic(ntfyTopic)) return false;
   if (time(nullptr) < 1760000000) return false; // TLS requires the clock to be synchronized.
@@ -783,7 +855,17 @@ void loadDeviceSettings() {
   calendarReminderEnabled = settingsPreferences.getBool("calNotify", true);
   pushNotificationsEnabled = settingsPreferences.getBool("pushEnabled", false);
   ntfyTopic = settingsPreferences.getString("ntfyTopic", "");
-  lastCalendarPushDate = settingsPreferences.getString("pushDate", "");
+  lastCalendarPushMarker = settingsPreferences.getString("pushMark", "");
+  pushNotificationTimes = settingsPreferences.getString("pushTimes", "08:00");
+  alarmScheduleTimes = settingsPreferences.getString("alarmTimes", "");
+  lastAlarmMarker = settingsPreferences.getString("alarmMark", "");
+  calendarMonthFontSize = constrain(settingsPreferences.getUChar("calMonthSize", 21), 14, 32);
+  calendarWeekdayFontSize = constrain(settingsPreferences.getUChar("calWeekSize", 13), 10, 20);
+  calendarDayFontSize = constrain(settingsPreferences.getUChar("calDaySize", 16), 12, 28);
+  calendarMonthColor = parseAccentColor(settingsPreferences.getString("calMonthColor", "#FFFFFF"));
+  calendarWeekdayColor = parseAccentColor(settingsPreferences.getString("calWeekColor", "#9CF3"));
+  calendarDayColor = parseAccentColor(settingsPreferences.getString("calDayColor", "#FFFFFF"));
+  calendarEventColor = parseAccentColor(settingsPreferences.getString("calEventColor", "#00A6C8"));
   locationFromPhone = settingsPreferences.getBool("locationPhone", false);
   customLocationName = settingsPreferences.getBool("customCity", false);
   settingsPreferences.end();
@@ -794,6 +876,8 @@ void loadDeviceSettings() {
     settingsPreferences.putString("ntfyTopic", ntfyTopic);
     settingsPreferences.end();
   }
+  if (!isValidPushSchedule(pushNotificationTimes)) pushNotificationTimes = "08:00";
+  if (!isValidPushSchedule(alarmScheduleTimes)) alarmScheduleTimes = "";
 
   // Migra a configuração original que vinha gravada como São Paulo.
   if (locationName.equalsIgnoreCase("SAO PAULO") &&
@@ -824,7 +908,17 @@ void saveDeviceSettings() {
   settingsPreferences.putBool("calNotify", calendarReminderEnabled);
   settingsPreferences.putBool("pushEnabled", pushNotificationsEnabled);
   settingsPreferences.putString("ntfyTopic", ntfyTopic);
-  settingsPreferences.putString("pushDate", lastCalendarPushDate);
+  settingsPreferences.putString("pushMark", lastCalendarPushMarker);
+  settingsPreferences.putString("pushTimes", pushNotificationTimes);
+  settingsPreferences.putString("alarmTimes", alarmScheduleTimes);
+  settingsPreferences.putString("alarmMark", lastAlarmMarker);
+  settingsPreferences.putUChar("calMonthSize", calendarMonthFontSize);
+  settingsPreferences.putUChar("calWeekSize", calendarWeekdayFontSize);
+  settingsPreferences.putUChar("calDaySize", calendarDayFontSize);
+  settingsPreferences.putString("calMonthColor", accentColorToString(calendarMonthColor));
+  settingsPreferences.putString("calWeekColor", accentColorToString(calendarWeekdayColor));
+  settingsPreferences.putString("calDayColor", accentColorToString(calendarDayColor));
+  settingsPreferences.putString("calEventColor", accentColorToString(calendarEventColor));
   settingsPreferences.putString("clockColor", accentColorToString(clockColor));
   settingsPreferences.putString("dateColor", accentColorToString(dateColor));
   settingsPreferences.putString("tempColor", accentColorToString(temperatureColor));
@@ -857,12 +951,31 @@ void processCalendarPushNotifications() {
     Serial.println(sent ? "Notificacao de teste enviada." : "Falha ao enviar notificacao de teste.");
   }
 
-  if (!pushNotificationsEnabled || WiFi.status() != WL_CONNECTED) return;
+  if (!pushNotificationsEnabled || WiFi.status() != WL_CONNECTED || pushNotificationTimes.isEmpty()) return;
   struct tm now;
-  if (!getCurrentLocalTime(now) || now.tm_hour < 8) return;
+  if (!getCurrentLocalTime(now)) return;
   String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
-  if (today == lastCalendarPushDate || countEventsOnDate(today) == 0) return;
-  if (lastCalendarPushAttemptMs != 0 && millis() - lastCalendarPushAttemptMs < 5UL * 60UL * 1000UL) return;
+  if (countEventsOnDate(today) == 0) return;
+  if (lastCalendarPushAttemptMs != 0 && millis() - lastCalendarPushAttemptMs < calendarPushRetryDelayMs) return;
+
+  int currentMinute = now.tm_hour * 60 + now.tm_min;
+  int start = 0;
+  String dueTime;
+  String dueMarker;
+  while (start < pushNotificationTimes.length()) {
+    int end = pushNotificationTimes.indexOf(',', start);
+    if (end < 0) end = pushNotificationTimes.length();
+    String scheduled = pushNotificationTimes.substring(start, end);
+    int scheduledMinute = scheduled.substring(0, 2).toInt() * 60 + scheduled.substring(3, 5).toInt();
+    String marker = today + "|" + scheduled;
+    if (currentMinute >= scheduledMinute && marker != lastCalendarPushMarker) {
+      dueTime = scheduled;
+      dueMarker = marker;
+      break;
+    }
+    start = end + 1;
+  }
+  if (dueTime.isEmpty()) return;
 
   lastCalendarPushAttemptMs = millis();
   String message = "Hoje: ";
@@ -873,14 +986,46 @@ void processCalendarPushNotifications() {
     message += calendarEvents[i].title;
     first = false;
   }
+  message += " (aviso das ";
+  message += dueTime;
+  message += ")";
   bool sent = sendNtfyMessage(message, "Evento de hoje");
   if (sent) {
-    lastCalendarPushDate = today;
+    lastCalendarPushMarker = dueMarker;
+    calendarPushRetryDelayMs = 15000UL;
     saveDeviceSettings();
     Serial.println("Notificacao dos eventos de hoje enviada.");
   } else {
+    calendarPushRetryDelayMs = 300000UL;
     Serial.println("Falha no push do calendario; nova tentativa em cinco minutos.");
   }
+}
+
+void processConfiguredAlarm() {
+  if (alarmActive || alarmScheduleTimes.isEmpty()) return;
+  struct tm now;
+  if (!getCurrentLocalTime(now)) return;
+  String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+  int currentMinute = now.tm_hour * 60 + now.tm_min;
+  int start = 0;
+  String latestDueTime;
+  while (start < alarmScheduleTimes.length()) {
+    int end = alarmScheduleTimes.indexOf(',', start);
+    if (end < 0) end = alarmScheduleTimes.length();
+    String scheduled = alarmScheduleTimes.substring(start, end);
+    int scheduledMinute = scheduled.substring(0, 2).toInt() * 60 + scheduled.substring(3, 5).toInt();
+    if (currentMinute >= scheduledMinute) latestDueTime = scheduled;
+    start = end + 1;
+  }
+  if (latestDueTime.isEmpty()) return;
+  String marker = today + "|" + latestDueTime;
+  if (marker == lastAlarmMarker) return;
+  lastAlarmMarker = marker;
+  alarmActive = true;
+  alarmInvertPhase = false;
+  lastAlarmBlinkMs = millis();
+  saveDeviceSettings();
+  Serial.printf("Alarme visual iniciado para %s. Toque na tela para dispensar.\n", latestDueTime.c_str());
 }
 
 bool resolveLocationForWeather() {
@@ -974,11 +1119,29 @@ void startBLEConfiguration() {
   bleNtfyTopic = service->createCharacteristic(BLEUUID(String(BLE_NTFY_TOPIC_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleNtfyEnabled = service->createCharacteristic(BLEUUID(String(BLE_NTFY_ENABLED_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleNtfyTest = service->createCharacteristic(BLEUUID(String(BLE_NTFY_TEST_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  blePushSchedule = service->createCharacteristic(BLEUUID(String(BLE_PUSH_SCHEDULE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleAlarmSchedule = service->createCharacteristic(BLEUUID(String(BLE_ALARM_SCHEDULE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarMonthFont = service->createCharacteristic(BLEUUID(String(BLE_CAL_MONTH_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarWeekFont = service->createCharacteristic(BLEUUID(String(BLE_CAL_WEEK_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarDayFont = service->createCharacteristic(BLEUUID(String(BLE_CAL_DAY_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarMonthColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_MONTH_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarWeekColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_WEEK_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarDayColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_DAY_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarEventColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_EVENT_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarList->setValue(getCalendarEventList());
   bleCalendarNotify->setValue(calendarReminderEnabled ? "1" : "0");
   bleNtfyTopic->setValue(ntfyTopic);
   bleNtfyEnabled->setValue(pushNotificationsEnabled ? "1" : "0");
   bleNtfyTest->setValue("PRONTO");
+  blePushSchedule->setValue(pushNotificationTimes);
+  bleAlarmSchedule->setValue(alarmScheduleTimes);
+  bleCalendarMonthFont->setValue(String(calendarMonthFontSize));
+  bleCalendarWeekFont->setValue(String(calendarWeekdayFontSize));
+  bleCalendarDayFont->setValue(String(calendarDayFontSize));
+  bleCalendarMonthColor->setValue(accentColorToString(calendarMonthColor));
+  bleCalendarWeekColor->setValue(accentColorToString(calendarWeekdayColor));
+  bleCalendarDayColor->setValue(accentColorToString(calendarDayColor));
+  bleCalendarEventColor->setValue(accentColorToString(calendarEventColor));
   bleClockFont->setCallbacks(&callbacks);
   bleDateFont->setCallbacks(&callbacks);
   bleAccent->setCallbacks(&callbacks);
@@ -1008,6 +1171,15 @@ void startBLEConfiguration() {
   bleNtfyTopic->setCallbacks(&callbacks);
   bleNtfyEnabled->setCallbacks(&callbacks);
   bleNtfyTest->setCallbacks(&callbacks);
+  blePushSchedule->setCallbacks(&callbacks);
+  bleAlarmSchedule->setCallbacks(&callbacks);
+  bleCalendarMonthFont->setCallbacks(&callbacks);
+  bleCalendarWeekFont->setCallbacks(&callbacks);
+  bleCalendarDayFont->setCallbacks(&callbacks);
+  bleCalendarMonthColor->setCallbacks(&callbacks);
+  bleCalendarWeekColor->setCallbacks(&callbacks);
+  bleCalendarDayColor->setCallbacks(&callbacks);
+  bleCalendarEventColor->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -1173,6 +1345,48 @@ void applyBLESettings() {
       case BLE_SETTING_NTFY_TEST:
         ntfyTestRequested = true;
         if (bleNtfyTest) bleNtfyTest->setValue("ENVIANDO");
+        break;
+      case BLE_SETTING_PUSH_SCHEDULE:
+        if (isValidPushSchedule(value)) {
+          pushNotificationTimes = value;
+          if (blePushSchedule) blePushSchedule->setValue(pushNotificationTimes);
+          changed = true;
+        }
+        break;
+      case BLE_SETTING_ALARM_SCHEDULE:
+        if (isValidPushSchedule(value)) {
+          alarmScheduleTimes = value;
+          if (bleAlarmSchedule) bleAlarmSchedule->setValue(alarmScheduleTimes);
+          changed = true;
+        }
+        break;
+      case BLE_SETTING_CAL_MONTH_FONT:
+        calendarMonthFontSize = constrain(value.toInt(), 14, 32);
+        changed = true;
+        break;
+      case BLE_SETTING_CAL_WEEK_FONT:
+        calendarWeekdayFontSize = constrain(value.toInt(), 10, 20);
+        changed = true;
+        break;
+      case BLE_SETTING_CAL_DAY_FONT:
+        calendarDayFontSize = constrain(value.toInt(), 12, 28);
+        changed = true;
+        break;
+      case BLE_SETTING_CAL_MONTH_COLOR:
+        calendarMonthColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_CAL_WEEK_COLOR:
+        calendarWeekdayColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_CAL_DAY_COLOR:
+        calendarDayColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_CAL_EVENT_COLOR:
+        calendarEventColor = parseAccentColor(value);
+        changed = true;
         break;
       case BLE_SETTING_ACCENT:
         accentColor = parseAccentColor(value);
@@ -1484,16 +1698,25 @@ void drawCalendarIcon(int centerX, int centerY, uint16_t color) {
   display->fillCircle(centerX + 2, centerY + 8, 1, color);
 }
 
+void drawNotificationIcon(int centerX, int centerY, uint16_t color) {
+  drawAlphaIcon(notification_icon_alpha, 32, centerX - 16, centerY - 16, color);
+}
+
 void drawAlarmIcon(int centerX, int centerY, uint16_t color) {
-  display->drawCircle(centerX, centerY, 9, color);
-  display->drawLine(centerX - 11, centerY + 7, centerX + 11, centerY + 7, color);
-  display->drawLine(centerX - 7, centerY + 7, centerX - 10, centerY + 11, color);
-  display->drawLine(centerX + 7, centerY + 7, centerX + 10, centerY + 11, color);
-  display->drawLine(centerX, centerY - 13, centerX, centerY - 10, color);
-  display->drawLine(centerX, centerY, centerX, centerY - 5, color);
-  display->drawLine(centerX, centerY, centerX + 4, centerY + 2, color);
-  display->drawLine(centerX - 10, centerY - 10, centerX - 14, centerY - 13, color);
-  display->drawLine(centerX + 10, centerY - 10, centerX + 14, centerY - 13, color);
+  display->drawCircle(centerX, centerY, 13, color);
+  display->drawCircle(centerX, centerY, 12, color);
+  for (int tick = 0; tick < 12; tick++) {
+    float angle = (tick * 30 - 90) * 0.0174532925f;
+    int inner = tick % 3 == 0 ? 8 : 10;
+    int x1 = centerX + lroundf(cosf(angle) * inner);
+    int y1 = centerY + lroundf(sinf(angle) * inner);
+    int x2 = centerX + lroundf(cosf(angle) * 11);
+    int y2 = centerY + lroundf(sinf(angle) * 11);
+    display->drawLine(x1, y1, x2, y2, color);
+  }
+  display->drawLine(centerX, centerY, centerX - 1, centerY - 7, color);
+  display->drawLine(centerX, centerY, centerX + 6, centerY + 3, color);
+  display->fillCircle(centerX, centerY, 2, color);
 }
 
 String calendarDateString(int year, int month, int day) {
@@ -1614,7 +1837,8 @@ void drawHomeScreen() {
     drawTextAt("-- C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
   drawCalendarIcon(166, footerY, infoColor);
-  drawAlarmIcon(236, footerY, infoColor);
+  drawNotificationIcon(208, footerY, infoColor);
+  drawAlarmIcon(260, footerY, infoColor);
   drawWifiIcon(display->width() - 132, display->height() - 73);
   drawInfoIcon(display->width() - 48, footerY);
 }
@@ -1762,11 +1986,19 @@ void drawInfoPage() {
   drawConfigQRCode();
 }
 
+void drawCalendarTextCentered(const String& text, int x, int y, uint8_t pixelSize, uint16_t color) {
+  if (!fontRendererReady) return;
+  prepareClockText(pixelSize, color);
+  fontRenderer.setAlignment(Align::MiddleCenter);
+  fontRenderer.drawString(text.c_str(), x, y, color, COLOR_BG, Layout::Horizontal);
+  if (fontBold) fontRenderer.drawString(text.c_str(), x + 1, y, color, COLOR_BG, Layout::Horizontal);
+}
+
 void drawCalendarPage() {
   drawDetailHeader("CALENDARIO");
   static const char* monthNames[] = {"JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"};
   static const char* weekdayNames[] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};
-  drawTextCentered(String(monthNames[calendarViewMonth]) + " " + String(calendarViewYear), 244, 75, 2, weatherColor);
+  drawCalendarTextCentered(String(monthNames[calendarViewMonth]) + " " + String(calendarViewYear), 244, 75, calendarMonthFontSize, calendarMonthColor);
   const int previousX = display->width() - 112;
   const int nextX = display->width() - 48;
   display->drawLine(previousX + 6, 75, previousX - 2, 75, weatherColor);
@@ -1782,7 +2014,7 @@ void drawCalendarPage() {
   const int cellHeight = 29;
   for (int column = 0; column < 7; column++) {
     int centerX = gridLeft + column * cellWidth + cellWidth / 2;
-    drawTextCentered(weekdayNames[column], centerX, 99, 11, COLOR_MUTED);
+    drawCalendarTextCentered(weekdayNames[column], centerX, 99, calendarWeekdayFontSize, calendarWeekdayColor);
   }
 
   struct tm firstDay = {};
@@ -1807,10 +2039,10 @@ void drawCalendarPage() {
     String date = calendarDateString(calendarViewYear, calendarViewMonth + 1, day);
     bool selected = day == selectedCalendarDay;
     bool isToday = date == today;
-    uint16_t numberColor = isToday ? COLOR_YELLOW : COLOR_WHITE;
+    uint16_t numberColor = isToday ? calendarEventColor : calendarDayColor;
     if (selected) display->drawRoundRect(cellX, cellY, cellWidth - 4, 27, 5, accentColor);
-    drawTextCentered(String(day), centerX, cellY + 12, 14, numberColor);
-    if (countEventsOnDate(date)) display->fillCircle(centerX + 19, cellY + 8, 2, weatherColor);
+    drawCalendarTextCentered(String(day), centerX, cellY + 12, calendarDayFontSize, numberColor);
+    if (countEventsOnDate(date)) display->fillCircle(centerX + 19, cellY + 8, 2, calendarEventColor);
   }
 
   String selectedDate = calendarDateString(calendarViewYear, calendarViewMonth + 1, selectedCalendarDay);
@@ -1820,7 +2052,38 @@ void drawCalendarPage() {
   if (eventCount > 1) detail += " +" + String(eventCount - 1);
   if (detail.length() > 38) detail = detail.substring(0, 35) + "...";
   display->drawLine(18, 286, display->width() - 18, 286, COLOR_PANEL);
-  drawTextCentered(String(selectedCalendarDay) + "/" + String(calendarViewMonth + 1) + ": " + detail, display->width() / 2, 303, 12, eventTitle.isEmpty() ? COLOR_MUTED : COLOR_YELLOW);
+  drawCalendarTextCentered(String(selectedCalendarDay) + "/" + String(calendarViewMonth + 1) + ": " + detail, display->width() / 2, 303, 12, eventTitle.isEmpty() ? COLOR_MUTED : calendarEventColor);
+}
+
+void drawNotificationsPage() {
+  drawDetailHeader("AVISOS DE HOJE");
+  struct tm now;
+  if (!getCurrentLocalTime(now)) {
+    drawTextCentered("AGUARDANDO HORA", display->width() / 2, 112, 14, COLOR_MUTED);
+    return;
+  }
+  String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+  calendarNotificationScreenDate = today;
+  drawTextCentered(String(now.tm_mday) + "/" + String(now.tm_mon + 1) + "/" + String(now.tm_year + 1900), display->width() / 2, 74, 13, COLOR_MUTED);
+  uint8_t eventCount = countEventsOnDate(today);
+  if (!eventCount) {
+    drawTextCentered("NENHUM AVISO PARA HOJE", display->width() / 2, 140, 14, COLOR_MUTED);
+  } else {
+    uint8_t row = 0;
+    for (uint8_t i = 0; i < calendarEventCount; i++) {
+      if (calendarEvents[i].date != today) continue;
+      if (row >= 7) break;
+      int y = 102 + row * 23;
+      drawNotificationIcon(27, y + 7, weatherColor);
+      String title = calendarEvents[i].title;
+      if (title.length() > 38) title = title.substring(0, 35) + "...";
+      drawTextAt(title, 48, y, 1, COLOR_WHITE);
+      row++;
+    }
+    if (eventCount > 7) drawTextAt("+" + String(eventCount - 7) + " outros avisos", 48, 102 + 7 * 23, 1, COLOR_MUTED);
+  }
+  String times = pushNotificationTimes.isEmpty() ? "DESATIVADOS" : pushNotificationTimes;
+  drawTextCentered("HORARIOS: " + times, display->width() / 2, 294, 12, pushNotificationsEnabled ? weatherColor : COLOR_MUTED);
 }
 
 void drawPage() {
@@ -1830,6 +2093,7 @@ void drawPage() {
   if (activePage == 2) drawWeatherPage();
   if (activePage == 3) drawInfoPage();
   if (activePage == 4) drawCalendarPage();
+  if (activePage == 5) drawNotificationsPage();
   display->flush();
 }
 
@@ -1871,6 +2135,14 @@ void handleTouch() {
   if (++touchReleaseReads < 6) return;
   touchIsDown = false;
 
+  if (alarmActive) {
+    alarmActive = false;
+    alarmInvertPhase = false;
+    displayPanel->invertDisplay(false);
+    drawPage();
+    return;
+  }
+
   int horizontalDistance = touchLastX - touchStartX;
   int verticalDistance = abs(touchLastY - touchStartY);
   int previousPage = activePage;
@@ -1878,9 +2150,11 @@ void handleTouch() {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
         if (touchStartX < 128) activePage = 2;
-        else if (touchStartX >= 136 && touchStartX < 198) {
+        else if (touchStartX >= 136 && touchStartX < 185) {
           beginCalendarAtToday();
           activePage = 4;
+        } else if (touchStartX >= 185 && touchStartX < 232) {
+          activePage = 5;
         } else if (touchStartX >= display->width() - 146 && touchStartX < display->width() - 82) activePage = 1;
         else if (touchStartX >= display->width() - 80) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
@@ -1920,7 +2194,7 @@ void handleTouch() {
     activePage = 0;
   }
 
-  if (activePage != previousPage || activePage == 4) drawPage();
+  if (activePage != previousPage || activePage == 4 || activePage == 5) drawPage();
 }
 
 void setup() {
@@ -1957,6 +2231,7 @@ void setup() {
 void loop() {
   handleTouch();
   applyBLESettings();
+  processConfiguredAlarm();
   processCalendarPushNotifications();
   serviceWifiConnection();
   if (WiFi.status() == WL_CONNECTED) updateFirmwareUploadDate();
@@ -1996,6 +2271,18 @@ void loop() {
       display->flush();
       lastFramePaintMs = millis();
     }
+  }
+  if (activePage == 5) {
+    struct tm now;
+    if (getCurrentLocalTime(now)) {
+      String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+      if (today != calendarNotificationScreenDate) drawPage();
+    }
+  }
+  if (alarmActive && millis() - lastAlarmBlinkMs >= 500) {
+    alarmInvertPhase = !alarmInvertPhase;
+    displayPanel->invertDisplay(alarmInvertPhase);
+    lastAlarmBlinkMs = millis();
   }
   delay(20);
 }

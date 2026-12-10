@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEATHER_DIR = ROOT / "assets" / "icons" / "weather-raster"
 WIFI_FONT = ROOT / "assets" / "icons" / "wifi" / "DejaVuSansMono-wifi-ramp.ttf"
 INFO_IMAGE = ROOT / "assets" / "icons" / "info.png"
+NOTIFICATION_IMAGE = ROOT / "assets" / "icons" / "notification-2645897.png"
 OUTPUT = ROOT / "IconAssets.h"
 
 ICON_SIZE = 48
@@ -61,6 +62,15 @@ def render_info():
     return list(255 - value for value in image.getdata())
 
 
+def render_notification():
+    image = Image.open(NOTIFICATION_IMAGE).convert("RGBA").resize((32, 32), Image.Resampling.LANCZOS)
+    mask = []
+    for red, green, blue, alpha in image.getdata():
+        luminance = round(red * 0.2126 + green * 0.7152 + blue * 0.0722)
+        mask.append(round(alpha * (255 - luminance) / 255))
+    return mask
+
+
 def render_wifi():
     image_font = ImageFont.truetype(WIFI_FONT, 32)
     masks = []
@@ -109,6 +119,7 @@ for name in weather_names:
     parts.append(write_array(f"weather_{name}_mask", mask, "uint8_t", 24))
 
 parts.append(write_array("info_icon_alpha", render_info(), "uint8_t", 16))
+parts.append(write_array("notification_icon_alpha", render_notification(), "uint8_t", 16))
 parts.append(write_array("wifi_ramp_alpha", render_wifi(), "uint8_t", 16))
 parts.append("#endif")
 parts.append("")

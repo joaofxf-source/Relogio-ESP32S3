@@ -83,7 +83,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "3.0";
+const char* FIRMWARE_VERSION = "3.1";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/7785cc07a5170463f333b9b6cbb3cb2e910348d2/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -303,19 +303,21 @@ void loadSavedWifiNetworks() {
   wifiPreferences.end();
 }
 
-void persistSavedWifiNetworks() {
+bool persistSavedWifiNetworks() {
   Preferences wifiPreferences;
-  wifiPreferences.begin("clockwifi", false);
-  wifiPreferences.putUChar("count", savedWifiNetworkCount);
-  for (uint8_t index = 0; index < MAX_SAVED_WIFI_NETWORKS; index++) {
+  if (!wifiPreferences.begin("clockwifi", false)) return false;
+  bool saved = true;
+  for (uint8_t index = 0; index < savedWifiNetworkCount; index++) {
     char ssidKey[8];
     char passKey[8];
     snprintf(ssidKey, sizeof(ssidKey), "ssid%u", index);
     snprintf(passKey, sizeof(passKey), "pass%u", index);
-    wifiPreferences.putString(ssidKey, index < savedWifiNetworkCount ? savedWifiNetworks[index].ssid : "");
-    wifiPreferences.putString(passKey, index < savedWifiNetworkCount ? savedWifiNetworks[index].password : "");
+    saved = wifiPreferences.putString(ssidKey, savedWifiNetworks[index].ssid) > 0 && saved;
+    saved = wifiPreferences.putString(passKey, savedWifiNetworks[index].password) > 0 && saved;
   }
+  if (saved) saved = wifiPreferences.putUChar("count", savedWifiNetworkCount) == sizeof(uint8_t);
   wifiPreferences.end();
+  return saved;
 }
 
 String getSavedWifiNames() {
@@ -329,6 +331,7 @@ String getSavedWifiNames() {
 
 bool storeWifiNetwork(const String& ssid, const String& password) {
   if (ssid.isEmpty() || ssid.length() > 32 || password.length() > 63) return false;
+  const uint8_t previousCount = savedWifiNetworkCount;
   int target = -1;
   for (uint8_t index = 0; index < savedWifiNetworkCount; index++) {
     if (savedWifiNetworks[index].ssid == ssid) { target = index; break; }
@@ -337,9 +340,16 @@ bool storeWifiNetwork(const String& ssid, const String& password) {
     if (savedWifiNetworkCount >= MAX_SAVED_WIFI_NETWORKS) return false;
     target = savedWifiNetworkCount++;
   }
+  const String previousSsid = savedWifiNetworks[target].ssid;
+  const String previousPassword = savedWifiNetworks[target].password;
   savedWifiNetworks[target].ssid = ssid;
   savedWifiNetworks[target].password = password;
-  persistSavedWifiNetworks();
+  if (!persistSavedWifiNetworks()) {
+    savedWifiNetworkCount = previousCount;
+    savedWifiNetworks[target].ssid = previousSsid;
+    savedWifiNetworks[target].password = previousPassword;
+    return false;
+  }
   if (bleWifiList) bleWifiList->setValue(getSavedWifiNames());
   return true;
 }

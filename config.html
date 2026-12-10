@@ -59,7 +59,7 @@
     #climate-controls > .field + .field { margin-top: 10px; }
     .field { display: grid; gap: 9px; margin: 17px 0; }
     .field label, .field-title { color: #36525e; font-size: 13px; font-weight: 800; }
-    .field input[type="text"], .field input[type="number"] {
+    .field input[type="text"], .field input[type="number"], .field input[type="password"] {
       width: 100%; min-height: 48px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe;
       padding: 10px 13px; color: var(--ink); font: 15px inherit; outline: none; transition: border-color .18s, box-shadow .18s;
     }
@@ -160,19 +160,19 @@
         </div>
         <svg class="screen-preview is-active" id="preview-screen-clock" data-preview-panel="clock" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do relógio">
           <rect width="480" height="320" fill="#101820"/>
-          <rect x="14" y="62" width="452" height="190" rx="23" fill="none" stroke="#00a6c8" stroke-width="5"/>
+          <rect x="12" y="12" width="456" height="296" rx="20" fill="none" stroke="#00a6c8" stroke-width="6"/>
           <text id="preview-clock-time" class="preview-clock-time" x="240" y="157" text-anchor="middle" fill="#ffffff">12:34</text>
           <text id="preview-clock-date" class="preview-clock-date" x="240" y="224" text-anchor="middle" fill="#ffffff">QUARTA-FEIRA - 09/12/2026</text>
-          <g transform="translate(36 263)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+          <g transform="translate(56 266) scale(1.5) translate(-14 -7)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <circle cx="14" cy="7" r="7"/><path d="M14 -4v-5m-8 8L2 -5m24 4 4-4"/>
           </g>
-          <text id="preview-clock-temperature" class="preview-footer" x="61" y="272" fill="#ffffff">24 C</text>
-          <text class="preview-footer" x="126" y="272" fill="#ffffff">-</text>
-          <text id="preview-clock-city" class="preview-footer" x="151" y="272" fill="#ffffff">Reg. metropolitana</text>
-          <g transform="translate(414 247)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+          <text id="preview-clock-temperature" class="preview-footer" x="84" y="272" fill="#ffffff">24 C</text>
+          <text class="preview-footer" x="136" y="272" text-anchor="middle" fill="#ffffff">-</text>
+          <text id="preview-clock-city" class="preview-footer" x="202" y="272" text-anchor="middle" fill="#ffffff">Reg. metropolitana</text>
+          <g transform="translate(432 266)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <path d="M-15 -3q15-14 30 0M-10 3q10-9 20 0M-5 9q5-5 10 0"/><circle cy="15" r="2" fill="#ffffff"/>
           </g>
-          <circle cx="441" cy="47" r="14" fill="none" stroke="#ffffff" stroke-width="3"/><text x="441" y="54" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
+          <circle cx="432" cy="48" r="16" fill="none" stroke="#ffffff" stroke-width="3"/><text x="432" y="55" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
         </svg>
         <p class="preview-note">As telas mostram a disposição real do firmware. Tamanhos e cores acompanham as opções selecionadas.</p>
       </div>
@@ -654,15 +654,31 @@
         await writeSetting(name, value);
       }
       if (pendingWifiNetworks.length) {
+        const networksToConfirm = pendingWifiNetworks.map(network => network.ssid);
         const characteristic = await service.getCharacteristic(WIFI_NETWORK_UUID);
         for (const network of pendingWifiNetworks) {
           const payload = `${network.ssid}\n${network.password}`;
           await characteristic.writeValueWithResponse(encoder.encode(payload));
         }
+        const listCharacteristic = await service.getCharacteristic(WIFI_LIST_UUID);
+        let savedNames = "";
+        let confirmed = false;
+        for (let attempt = 0; attempt < 40; attempt++) {
+          savedNames = decoder.decode(await listCharacteristic.readValue()).trim();
+          const savedSet = new Set(savedNames.split("\n").filter(Boolean));
+          if (networksToConfirm.every(ssid => savedSet.has(ssid))) {
+            confirmed = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        if (!confirmed) {
+          renderSavedWifiNetworks(savedNames);
+          throw new Error("O relógio não confirmou o salvamento das redes. Elas continuam na lista pendente para tentar novamente.");
+        }
         pendingWifiNetworks.splice(0, pendingWifiNetworks.length);
         renderPendingWifiNetworks();
-        const listCharacteristic = await service.getCharacteristic(WIFI_LIST_UUID);
-        renderSavedWifiNetworks(decoder.decode(await listCharacteristic.readValue()).trim());
+        renderSavedWifiNetworks(savedNames);
       }
       setStatus("Configurações salvas no relógio.", "success");
       saveButton.disabled = false;

@@ -320,7 +320,7 @@
         <button class="add-network-button" id="copy-ntfy-topic" type="button">Copiar tópico</button>
         <button class="add-network-button" id="test-ntfy-push" type="button">Testar push</button>
       </div>
-      <p class="hint">Configuração simples: instale o app ntfy, assine este mesmo tópico em cada celular e permita notificações. O relógio envia os eventos do dia às 8h, quando está conectado à internet. O tópico funciona como uma chave: qualquer pessoa que o descobrir pode ler ou publicar mensagens nele.</p>
+      <p class="hint">Configuração simples: instale o app ntfy, assine este mesmo tópico em cada celular e permita notificações. O relógio envia os eventos do dia às 8h, quando está conectado à internet. O tópico funciona como uma chave: qualquer pessoa que o descobrir pode ler ou publicar mensagens nele. Os títulos dos eventos são enviados ao serviço ntfy.</p>
       <p class="hint">SMS não está incluído: exige um provedor de mensagens e cobrança por envio.</p>
     </section>
 
@@ -818,7 +818,7 @@
           if (result === "ENVIADO" || result.startsWith("FALHOU")) break;
         }
         if (result === "ENVIADO") setStatus("Push enviado. Confira se os celulares inscritos receberam a notificação.", "success");
-        else if (result.startsWith("FALHOU")) setStatus("O relógio não conseguiu enviar. Confira a conexão Wi-Fi e o tópico.", "error");
+        else if (result.startsWith("FALHOU")) setStatus("O relógio não conseguiu enviar. Confira o Wi-Fi, aguarde a sincronização da hora e verifique o tópico.", "error");
         else setStatus("O relógio ainda não respondeu ao teste. Confira o Wi-Fi e tente novamente.", "error");
       } catch (error) {
         setStatus(error.message || "Não foi possível testar o push.", "error");

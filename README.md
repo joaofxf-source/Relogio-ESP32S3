@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **3.1**.
+Versão atual do firmware: **4.0**.
 
 ## Bibliotecas
 
@@ -47,7 +47,9 @@ Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador
 
 <https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/6636b024852d6f62257644d4023042c02c795277/config.html>
 
-O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima e Wi-Fi. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização e cadastrar redes Wi-Fi adicionais pelo telefone.
+O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi e calendário. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais e manter até oito eventos no calendário. O relógio mostra os eventos na visualização mensal e um lembrete na tela inicial no dia correspondente.
+
+O lembrete é local, exibido no relógio. Notificações push para telefones exigem um aplicativo/PWA inscrito e um serviço de envio; SMS exige um gateway de mensagens e conta de provedor. Esses serviços externos não fazem parte do firmware atual.
 
 Sem conexão, a hora continua avançando localmente; dados externos indisponíveis são apresentados como `-` ou marcadores neutros até a próxima atualização.
 

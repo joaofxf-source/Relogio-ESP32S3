@@ -59,7 +59,7 @@
     #climate-controls > .field + .field { margin-top: 10px; }
     .field { display: grid; gap: 9px; margin: 17px 0; }
     .field label, .field-title { color: #36525e; font-size: 13px; font-weight: 800; }
-    .field input[type="text"], .field input[type="number"], .field input[type="password"] {
+    .field input[type="text"], .field input[type="number"], .field input[type="password"], .field input[type="date"] {
       width: 100%; min-height: 48px; border: 1px solid #c9d9e0; border-radius: 12px; background: #fbfdfe;
       padding: 10px 13px; color: var(--ink); font: 15px inherit; outline: none; transition: border-color .18s, box-shadow .18s;
     }
@@ -102,7 +102,7 @@
     .status[data-state="error"] { color: var(--danger); }
     .status[data-state="success"] { color: var(--green); }
     .compat { margin-top: 18px; padding: 13px 15px; border: 1px solid #c8e7eb; border-radius: 13px; background: #e9f8fa; color: #365b64; font-size: 12px; line-height: 1.5; }
-    .tab-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; padding: 5px; border: 1px solid var(--line); border-radius: 15px; background: #eaf2f5; }
+    .tab-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; padding: 5px; border: 1px solid var(--line); border-radius: 15px; background: #eaf2f5; }
     .tab-button { min-height: 42px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font: 700 13px inherit; cursor: pointer; }
     .tab-button[aria-selected="true"] { background: white; color: var(--deep); box-shadow: 0 3px 10px rgba(19,55,74,.10); }
     .tab-hidden { display: none !important; }
@@ -148,6 +148,7 @@
       <button class="tab-button" type="button" role="tab" data-settings-tab-button="clock" aria-selected="true">Relógio</button>
       <button class="tab-button" type="button" role="tab" data-settings-tab-button="climate" aria-selected="false">Clima</button>
       <button class="tab-button" type="button" role="tab" data-settings-tab-button="wifi" aria-selected="false">Wi-Fi</button>
+      <button class="tab-button" type="button" role="tab" data-settings-tab-button="calendar" aria-selected="false">Calendário</button>
     </nav>
 
     <section class="section" aria-labelledby="appearance-heading" data-settings-tab-panel="clock">
@@ -161,18 +162,22 @@
         <svg class="screen-preview is-active" id="preview-screen-clock" data-preview-panel="clock" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do relógio">
           <rect width="480" height="320" fill="#101820"/>
           <rect x="12" y="12" width="456" height="296" rx="20" fill="none" stroke="#00a6c8" stroke-width="6"/>
-          <text id="preview-clock-time" class="preview-clock-time" x="240" y="157" text-anchor="middle" fill="#ffffff">12:34</text>
-          <text id="preview-clock-date" class="preview-clock-date" x="240" y="224" text-anchor="middle" fill="#ffffff">QUARTA-FEIRA - 09/12/2026</text>
+          <text id="preview-clock-time" class="preview-clock-time" x="240" y="106" text-anchor="middle" fill="#ffffff">12:34</text>
+          <text id="preview-clock-date" class="preview-clock-date" x="240" y="198" text-anchor="middle" fill="#ffffff">QUARTA-FEIRA - 09/12/2026</text>
           <g transform="translate(56 266) scale(1.5) translate(-14 -7)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <circle cx="14" cy="7" r="7"/><path d="M14 -4v-5m-8 8L2 -5m24 4 4-4"/>
           </g>
           <text id="preview-clock-temperature" class="preview-footer" x="84" y="272" fill="#ffffff">24 C</text>
-          <text class="preview-footer" x="136" y="272" text-anchor="middle" fill="#ffffff">-</text>
-          <text id="preview-clock-city" class="preview-footer" x="202" y="272" text-anchor="middle" fill="#ffffff">Reg. metropolitana</text>
+          <g transform="translate(166 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="-11" y="-11" width="22" height="22" rx="3"/><path d="M-11 -4h22M-5 -14v6M5 -14v6M-5 1h4m3 0h4M-5 6h4"/>
+          </g>
+          <g transform="translate(236 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-10 8h20l-2-3v-6a8 8 0 0 0-16 0v6zM-4 12a4 4 0 0 0 8 0M0 -14v3"/>
+          </g>
           <g transform="translate(432 266)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <path d="M-15 -3q15-14 30 0M-10 3q10-9 20 0M-5 9q5-5 10 0"/><circle cy="15" r="2" fill="#ffffff"/>
           </g>
-          <circle cx="432" cy="48" r="16" fill="none" stroke="#ffffff" stroke-width="3"/><text x="432" y="55" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
+          <circle cx="432" cy="266" r="14" fill="none" stroke="#ffffff" stroke-width="3"/><text x="432" y="273" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
         </svg>
         <p class="preview-note">As telas mostram a disposição real do firmware. Tamanhos e cores acompanham as opções selecionadas.</p>
       </div>
@@ -299,6 +304,19 @@
       <ul class="wifi-list" id="wifi-list" aria-live="polite"></ul>
     </section>
 
+    <section class="section tab-hidden" id="calendar-settings" data-settings-tab-panel="calendar" aria-labelledby="calendar-heading">
+      <div class="section-heading"><p class="section-description">Cadastre até oito eventos. No dia marcado, o relógio mostra um lembrete na tela inicial.</p></div>
+      <h2 id="calendar-heading">Eventos do calendário</h2>
+      <div class="wifi-entry-row">
+        <div class="field"><label for="event-date">Data</label><input id="event-date" type="date"></div>
+        <div class="field"><label for="event-title">Evento</label><input id="event-title" type="text" maxlength="32" placeholder="Ex.: Aniversário"></div>
+      </div>
+      <button class="add-network-button" id="add-calendar-event" type="button">Adicionar evento</button>
+      <ul class="wifi-list" id="calendar-event-list" aria-live="polite"></ul>
+      <div class="field"><label for="calendar-reminder">Lembrete no relógio</label><input id="calendar-reminder" type="checkbox" checked></div>
+      <p class="hint">Push no celular requer um aplicativo/PWA inscrito e um serviço de envio. SMS requer um gateway e conta de um provedor; o relógio sozinho não consegue enviar esses avisos.</p>
+    </section>
+
     <div class="compat" id="compatibility"></div>
     <button class="save-button" id="save-button" type="button" disabled>Salvar no relógio</button>
   </main>
@@ -306,6 +324,8 @@
     const SERVICE_UUID = "a11b0001-6f7a-4f4a-a534-4e8d1c6a9c01";
     const WIFI_NETWORK_UUID = "a11b0019-6f7a-4f4a-a534-4e8d1c6a9c01";
     const WIFI_LIST_UUID = "a11b001a-6f7a-4f4a-a534-4e8d1c6a9c01";
+    const CALENDAR_EVENT_UUID = "a11b001b-6f7a-4f4a-a534-4e8d1c6a9c01";
+    const CALENDAR_LIST_UUID = "a11b001c-6f7a-4f4a-a534-4e8d1c6a9c01";
     const CHARACTERISTICS = {
       clockFont: "a11b0002-6f7a-4f4a-a534-4e8d1c6a9c01",
       dateFont: "a11b0003-6f7a-4f4a-a534-4e8d1c6a9c01",
@@ -328,7 +348,8 @@
       locationMode: "a11b0015-6f7a-4f4a-a534-4e8d1c6a9c01",
       fontFamily: "a11b0016-6f7a-4f4a-a534-4e8d1c6a9c01",
       fontBold: "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01",
-      clockColor: "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01"
+      clockColor: "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01",
+      calendarNotify: "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01"
     };
     const deviceName = "Relogio-ESP32S3";
     const encoder = new TextEncoder();
@@ -342,6 +363,7 @@
     let service;
     let locationMode = "0";
     const pendingWifiNetworks = [];
+    let calendarEvents = [];
 
     function activateSettingsTab(tab) {
       document.querySelectorAll("[data-settings-tab-panel]").forEach(panel => {
@@ -372,20 +394,17 @@
       const family = value("font-family") === "1" ? "system-ui, sans-serif" : "Arial, sans-serif";
       const weight = document.querySelector("#font-bold").checked || value("font-family") === "1" ? "700" : "400";
       const cityName = value("city").trim() || "Reg. metropolitana";
-      const footerCity = cityName.length > 17 ? `${cityName.slice(0, 14)}...` : cityName;
       const detailSize = Math.min(22, Math.max(16, Number(value("weather-detail-font")) + 2));
       const currentSize = Math.min(34, Number(value("temperature-font")) + 8);
       const weatherColor = value("weather-color");
       const networkColor = value("network-color");
 
-      setText("preview-clock-city", footerCity);
       setText("preview-weather-city", cityName.length > 15 ? `${cityName.slice(0, 12)}...` : cityName);
       setText("preview-wifi-ssid", document.querySelector("#wifi-ssid").value.trim() || "Minha rede Wi-Fi");
       setStyle("preview-clock-time", { fontSize: `${Math.max(40, Number(value("clock-font")) * .72)}px`, fill: value("clock-color"), fontFamily: family, fontWeight: weight });
       setStyle("preview-clock-date", { fontSize: `${Math.max(13, Number(value("date-font")) * .75)}px`, fill: value("date-color"), fontFamily: family, fontWeight: weight });
       document.querySelector("#preview-screen-clock rect:nth-child(2)").setAttribute("stroke", value("accent-color"));
       setStyle("preview-clock-temperature", { fontSize: `${Math.min(18, Number(value("temperature-font")) * .9)}px`, fill: value("temperature-color"), fontFamily: family, fontWeight: weight });
-      setStyle("preview-clock-city", { fontSize: `${Math.min(12, Number(value("city-font")) * .6)}px`, fill: value("city-color"), fontFamily: family, fontWeight: weight });
 
       setText("preview-weather-temperature", `24.0 C`);
       setStyle("preview-weather-temperature", { fontSize: `${currentSize * .72}px`, fill: value("temperature-color"), fontFamily: family, fontWeight: weight });
@@ -463,6 +482,49 @@
         list.append(item);
       }
     }
+    function renderCalendarEvents() {
+      const list = document.querySelector("#calendar-event-list");
+      list.replaceChildren();
+      if (!calendarEvents.length) {
+        const empty = document.createElement("li");
+        empty.textContent = "Nenhum evento cadastrado";
+        list.append(empty);
+        return;
+      }
+      calendarEvents.forEach((event, index) => {
+        const item = document.createElement("li");
+        const label = document.createElement("span");
+        const [year, month, day] = event.date.split("-");
+        label.textContent = `${day}/${month}/${year} — ${event.title}`;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remover";
+        remove.addEventListener("click", () => { calendarEvents.splice(index, 1); renderCalendarEvents(); });
+        item.append(label, remove);
+        list.append(item);
+      });
+    }
+    function parseCalendarEvents(serialized) {
+      return serialized.split("\n").filter(Boolean).map(row => {
+        const separator = row.indexOf("|");
+        return separator > 0 ? { date: row.slice(0, separator), title: row.slice(separator + 1) } : null;
+      }).filter(Boolean);
+    }
+    function serializeCalendarEvents() {
+      return calendarEvents.map(event => `${event.date}|${event.title}`).join("\n");
+    }
+    document.querySelector("#add-calendar-event").addEventListener("click", () => {
+      const date = document.querySelector("#event-date").value;
+      const title = document.querySelector("#event-title").value.trim();
+      if (!date || !title || encoder.encode(title).length > 32) { setStatus("Informe uma data e um título de até 32 caracteres (sem acentos, no máximo 32 bytes).", "error"); return; }
+      if (calendarEvents.length >= 8) { setStatus("O relógio permite até oito eventos.", "error"); return; }
+      if (calendarEvents.some(event => event.date === date && event.title.toLowerCase() === title.toLowerCase())) { setStatus("Esse evento já está na lista.", "error"); return; }
+      calendarEvents.push({ date, title });
+      calendarEvents.sort((a, b) => a.date.localeCompare(b.date));
+      document.querySelector("#event-title").value = "";
+      renderCalendarEvents();
+      setStatus("Evento adicionado. Salve para sincronizar com o relógio.");
+    });
     document.querySelector("#add-wifi-network").addEventListener("click", () => {
       const ssid = document.querySelector("#wifi-ssid").value.trim();
       const password = document.querySelector("#wifi-password").value;
@@ -580,6 +642,10 @@
       for (const name of Object.keys(CHARACTERISTICS)) values[name] = await readSetting(name);
       const wifiListCharacteristic = await service.getCharacteristic(WIFI_LIST_UUID);
       renderSavedWifiNetworks(decoder.decode(await wifiListCharacteristic.readValue()).trim());
+      const calendarListCharacteristic = await service.getCharacteristic(CALENDAR_LIST_UUID);
+      calendarEvents = parseCalendarEvents(decoder.decode(await calendarListCharacteristic.readValue()).trim());
+      renderCalendarEvents();
+      document.querySelector("#calendar-reminder").checked = values.calendarNotify !== "0";
       document.querySelector("#clock-font").value = values.clockFont;
       document.querySelector("#date-font").value = values.dateFont;
       document.querySelector("#temperature-font").value = values.temperatureFont;
@@ -648,7 +714,8 @@
         city,
         locationMode,
         latitude: latitude.toFixed(4),
-        longitude: longitude.toFixed(4)
+        longitude: longitude.toFixed(4),
+        calendarNotify: document.querySelector("#calendar-reminder").checked ? "1" : "0"
       };
       for (const [name, value] of Object.entries(values)) {
         await writeSetting(name, value);
@@ -680,6 +747,23 @@
         renderPendingWifiNetworks();
         renderSavedWifiNetworks(savedNames);
       }
+      const eventCharacteristic = await service.getCharacteristic(CALENDAR_EVENT_UUID);
+      await eventCharacteristic.writeValueWithResponse(encoder.encode("CLEAR"));
+      for (const row of serializeCalendarEvents().split("\n").filter(Boolean)) {
+        await eventCharacteristic.writeValueWithResponse(encoder.encode(row));
+      }
+      const calendarListCharacteristic = await service.getCharacteristic(CALENDAR_LIST_UUID);
+      const expectedEvents = serializeCalendarEvents();
+      let confirmedEvents = "";
+      let confirmed = false;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        confirmedEvents = decoder.decode(await calendarListCharacteristic.readValue()).trim();
+        if (confirmedEvents === expectedEvents) { confirmed = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+      if (!confirmed) throw new Error("O relógio não confirmou o salvamento dos eventos. Revise a lista e tente novamente.");
+      calendarEvents = parseCalendarEvents(confirmedEvents);
+      renderCalendarEvents();
       setStatus("Configurações salvas no relógio.", "success");
       saveButton.disabled = false;
     }

@@ -83,7 +83,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "3.1";
+const char* FIRMWARE_VERSION = "4.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/46481783f24fc5efe2fb28f76cb026baa050d384/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -113,6 +113,9 @@ const char* BLE_FONT_BOLD_UUID = "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CLOCK_COLOR_UUID = "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_WIFI_NETWORK_UUID = "a11b0019-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_WIFI_LIST_UUID = "a11b001a-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CALENDAR_EVENT_UUID = "a11b001b-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CALENDAR_LIST_UUID = "a11b001c-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CALENDAR_NOTIFY_UUID = "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01";
 Preferences settingsPreferences;
 BLECharacteristic* bleClockFont = nullptr;
 BLECharacteristic* bleDateFont = nullptr;
@@ -138,6 +141,8 @@ BLECharacteristic* bleFontFamily = nullptr;
 BLECharacteristic* bleFontBold = nullptr;
 BLECharacteristic* bleClockColor = nullptr;
 BLECharacteristic* bleWifiList = nullptr;
+BLECharacteristic* bleCalendarList = nullptr;
+BLECharacteristic* bleCalendarNotify = nullptr;
 QueueHandle_t bleSettingsQueue = nullptr;
 volatile bool bleClientConnected = false;
 bool lastBLEInfoState = false;
@@ -172,7 +177,9 @@ enum BLESetting : uint8_t {
   BLE_SETTING_FONT_FAMILY,
   BLE_SETTING_FONT_BOLD,
   BLE_SETTING_CLOCK_COLOR,
-  BLE_SETTING_WIFI_NETWORK
+  BLE_SETTING_WIFI_NETWORK,
+  BLE_SETTING_CALENDAR_EVENT,
+  BLE_SETTING_CALENDAR_NOTIFY
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -203,6 +210,8 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_FONT_BOLD_UUID) message.setting = BLE_SETTING_FONT_BOLD;
     else if (uuid == BLE_CLOCK_COLOR_UUID) message.setting = BLE_SETTING_CLOCK_COLOR;
     else if (uuid == BLE_WIFI_NETWORK_UUID) message.setting = BLE_SETTING_WIFI_NETWORK;
+    else if (uuid == BLE_CALENDAR_EVENT_UUID) message.setting = BLE_SETTING_CALENDAR_EVENT;
+    else if (uuid == BLE_CALENDAR_NOTIFY_UUID) message.setting = BLE_SETTING_CALENDAR_NOTIFY;
     else return;
 
     String value = characteristic->getValue();
@@ -243,14 +252,24 @@ struct WeatherData {
   bool valid = false;
 };
 
+const uint8_t MAX_CALENDAR_EVENTS = 8;
+const uint8_t MAX_CALENDAR_TITLE_LENGTH = 32;
+struct CalendarEvent { String date; String title; };
+CalendarEvent calendarEvents[MAX_CALENDAR_EVENTS];
+uint8_t calendarEventCount = 0;
+int calendarViewYear = 2026;
+int calendarViewMonth = 0;
+int selectedCalendarDay = 1;
+
 WeatherData weather;
-int activePage = 0;
+int activePage = 0; // 0 home, 1 Wi-Fi, 2 weather, 3 info, 4 calendar
 int lastClockMinute = -1;
 unsigned long lastFramePaintMs = 0;
 float lastFrameProgress = 0.0f;
 unsigned long lastWeatherUpdate = 0;
 const unsigned long WEATHER_INTERVAL_MS = 5UL * 60UL * 1000UL;
 bool locationNeedsLookup = true;
+bool calendarReminderEnabled = true;
 bool wifiAttemptActive = false;
 bool wifiWasConnected = false;
 int wifiAttemptIndex = 0;
@@ -327,6 +346,117 @@ String getSavedWifiNames() {
     names += savedWifiNetworks[index].ssid;
   }
   return names;
+}
+
+bool isLeapYear(int year) {
+  return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+String normalizeLocationName(const String& input);
+
+int daysInCalendarMonth(int year, int month) {
+  static const uint8_t monthDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if (month < 1 || month > 12) return 0;
+  if (month == 2 && isLeapYear(year)) return 29;
+  return monthDays[month - 1];
+}
+
+bool isValidCalendarDate(const String& date) {
+  if (date.length() != 10 || date[4] != '-' || date[7] != '-') return false;
+  for (uint8_t i = 0; i < date.length(); i++) {
+    if (i == 4 || i == 7) continue;
+    if (!isDigit(date[i])) return false;
+  }
+  int year = date.substring(0, 4).toInt();
+  int month = date.substring(5, 7).toInt();
+  int day = date.substring(8, 10).toInt();
+  return year >= 2000 && month >= 1 && month <= 12 && day >= 1 && day <= daysInCalendarMonth(year, month);
+}
+
+String getCalendarEventList() {
+  String result;
+  for (uint8_t i = 0; i < calendarEventCount; i++) {
+    if (i) result += '\n';
+    result += calendarEvents[i].date;
+    result += '|';
+    result += calendarEvents[i].title;
+  }
+  return result;
+}
+
+bool persistCalendarEvents(const String& serialized) {
+  Preferences preferences;
+  if (!preferences.begin("clockcal", false)) return false;
+  bool saved = preferences.putString("events", serialized) > 0;
+  preferences.end();
+  return saved;
+}
+
+void loadCalendarEvents() {
+  Preferences preferences;
+  if (!preferences.begin("clockcal", true)) return;
+  String serialized = preferences.getString("events", "");
+  preferences.end();
+  calendarEventCount = 0;
+  int start = 0;
+  while (start < serialized.length() && calendarEventCount < MAX_CALENDAR_EVENTS) {
+    int end = serialized.indexOf('\n', start);
+    if (end < 0) end = serialized.length();
+    String row = serialized.substring(start, end);
+    int separator = row.indexOf('|');
+    if (separator == 10) {
+      String date = row.substring(0, separator);
+      String title = row.substring(separator + 1);
+      if (isValidCalendarDate(date) && !title.isEmpty() && title.length() <= MAX_CALENDAR_TITLE_LENGTH) {
+        calendarEvents[calendarEventCount].date = date;
+        calendarEvents[calendarEventCount].title = title;
+        calendarEventCount++;
+      }
+    }
+    start = end + 1;
+  }
+  if (bleCalendarList) bleCalendarList->setValue(getCalendarEventList());
+}
+
+bool storeCalendarEvent(const String& value) {
+  if (value == "CLEAR") {
+    if (!persistCalendarEvents("")) return false;
+    calendarEventCount = 0;
+    if (bleCalendarList) bleCalendarList->setValue("");
+    return true;
+  }
+
+  int separator = value.indexOf('|');
+  if (separator != 10) return false;
+  String date = value.substring(0, separator);
+  String title = normalizeLocationName(value.substring(separator + 1));
+  if (!isValidCalendarDate(date) || title.isEmpty() || title.length() > MAX_CALENDAR_TITLE_LENGTH || title.indexOf('\n') >= 0) return false;
+  for (uint8_t i = 0; i < calendarEventCount; i++) {
+    if (calendarEvents[i].date == date && calendarEvents[i].title == title) return true;
+  }
+  if (calendarEventCount >= MAX_CALENDAR_EVENTS) return false;
+  calendarEvents[calendarEventCount].date = date;
+  calendarEvents[calendarEventCount].title = title;
+  calendarEventCount++;
+  if (!persistCalendarEvents(getCalendarEventList())) {
+    calendarEventCount--;
+    calendarEvents[calendarEventCount].date = "";
+    calendarEvents[calendarEventCount].title = "";
+    return false;
+  }
+  if (bleCalendarList) bleCalendarList->setValue(getCalendarEventList());
+  return true;
+}
+
+uint8_t countEventsOnDate(const String& date) {
+  uint8_t count = 0;
+  for (uint8_t i = 0; i < calendarEventCount; i++) if (calendarEvents[i].date == date) count++;
+  return count;
+}
+
+String firstEventOnDate(const String& date) {
+  for (uint8_t i = 0; i < calendarEventCount; i++) if (calendarEvents[i].date == date) return calendarEvents[i].title;
+  return "";
 }
 
 bool storeWifiNetwork(const String& ssid, const String& password) {
@@ -562,6 +692,7 @@ void loadDeviceSettings() {
   infoColor = parseAccentColor(settingsPreferences.getString("infoColor", "#FFFFFF"));
   fontFamily = constrain(settingsPreferences.getInt("fontFamily", 0), 0, 1);
   fontBold = settingsPreferences.getBool("fontBold", false);
+  calendarReminderEnabled = settingsPreferences.getBool("calNotify", true);
   locationFromPhone = settingsPreferences.getBool("locationPhone", false);
   customLocationName = settingsPreferences.getBool("customCity", false);
   settingsPreferences.end();
@@ -592,6 +723,7 @@ void saveDeviceSettings() {
   settingsPreferences.putInt("accentMode", accentMode);
   settingsPreferences.putInt("fontFamily", fontFamily);
   settingsPreferences.putBool("fontBold", fontBold);
+  settingsPreferences.putBool("calNotify", calendarReminderEnabled);
   settingsPreferences.putString("clockColor", accentColorToString(clockColor));
   settingsPreferences.putString("dateColor", accentColorToString(dateColor));
   settingsPreferences.putString("tempColor", accentColorToString(temperatureColor));
@@ -664,7 +796,7 @@ bool resolveLocationForWeather() {
 }
 
 void startBLEConfiguration() {
-  bleSettingsQueue = xQueueCreate(24, sizeof(BLESettingMessage));
+  bleSettingsQueue = xQueueCreate(40, sizeof(BLESettingMessage));
   BLEDevice::init(BLE_DEVICE_NAME);
   BLEDevice::setMTU(185);
 
@@ -699,6 +831,11 @@ void startBLEConfiguration() {
   BLECharacteristic* bleWifiNetwork = service->createCharacteristic(BLEUUID(String(BLE_WIFI_NETWORK_UUID)), BLECharacteristic::PROPERTY_WRITE);
   bleWifiList = service->createCharacteristic(BLEUUID(String(BLE_WIFI_LIST_UUID)), BLECharacteristic::PROPERTY_READ);
   bleWifiList->setValue(getSavedWifiNames());
+  BLECharacteristic* bleCalendarEvent = service->createCharacteristic(BLEUUID(String(BLE_CALENDAR_EVENT_UUID)), BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarList = service->createCharacteristic(BLEUUID(String(BLE_CALENDAR_LIST_UUID)), BLECharacteristic::PROPERTY_READ);
+  bleCalendarNotify = service->createCharacteristic(BLEUUID(String(BLE_CALENDAR_NOTIFY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCalendarList->setValue(getCalendarEventList());
+  bleCalendarNotify->setValue(calendarReminderEnabled ? "1" : "0");
   bleClockFont->setCallbacks(&callbacks);
   bleDateFont->setCallbacks(&callbacks);
   bleAccent->setCallbacks(&callbacks);
@@ -723,6 +860,8 @@ void startBLEConfiguration() {
   bleFontBold->setCallbacks(&callbacks);
   bleClockColor->setCallbacks(&callbacks);
   bleWifiNetwork->setCallbacks(&callbacks);
+  bleCalendarEvent->setCallbacks(&callbacks);
+  bleCalendarNotify->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -866,6 +1005,14 @@ void applyBLESettings() {
         }
         break;
       }
+      case BLE_SETTING_CALENDAR_EVENT:
+        if (!storeCalendarEvent(value)) Serial.println("Falha ao salvar evento de calendario.");
+        else changed = true;
+        break;
+      case BLE_SETTING_CALENDAR_NOTIFY:
+        calendarReminderEnabled = value.toInt() != 0;
+        changed = true;
+        break;
       case BLE_SETTING_ACCENT:
         accentColor = parseAccentColor(value);
         dimAccentColor = getDimAccentColor(accentColor);
@@ -1165,6 +1312,62 @@ void drawInfoIcon(int centerX, int centerY) {
   drawAlphaIcon(info_icon_alpha, 32, centerX - 16, centerY - 16, infoColor);
 }
 
+void drawCalendarIcon(int centerX, int centerY, uint16_t color) {
+  display->drawRoundRect(centerX - 13, centerY - 11, 26, 23, 4, color);
+  display->drawLine(centerX - 12, centerY - 4, centerX + 12, centerY - 4, color);
+  display->drawLine(centerX - 7, centerY - 14, centerX - 7, centerY - 8, color);
+  display->drawLine(centerX + 7, centerY - 14, centerX + 7, centerY - 8, color);
+  display->fillCircle(centerX - 5, centerY + 2, 1, color);
+  display->fillCircle(centerX + 2, centerY + 2, 1, color);
+  display->fillCircle(centerX - 5, centerY + 8, 1, color);
+  display->fillCircle(centerX + 2, centerY + 8, 1, color);
+}
+
+void drawAlarmIcon(int centerX, int centerY, uint16_t color) {
+  display->drawCircle(centerX, centerY, 9, color);
+  display->drawLine(centerX - 11, centerY + 7, centerX + 11, centerY + 7, color);
+  display->drawLine(centerX - 7, centerY + 7, centerX - 10, centerY + 11, color);
+  display->drawLine(centerX + 7, centerY + 7, centerX + 10, centerY + 11, color);
+  display->drawLine(centerX, centerY - 13, centerX, centerY - 10, color);
+  display->drawLine(centerX, centerY, centerX, centerY - 5, color);
+  display->drawLine(centerX, centerY, centerX + 4, centerY + 2, color);
+  display->drawLine(centerX - 10, centerY - 10, centerX - 14, centerY - 13, color);
+  display->drawLine(centerX + 10, centerY - 10, centerX + 14, centerY - 13, color);
+}
+
+String calendarDateString(int year, int month, int day) {
+  char date[11];
+  snprintf(date, sizeof(date), "%04d-%02d-%02d", year, month, day);
+  return String(date);
+}
+
+void beginCalendarAtToday() {
+  struct tm now;
+  if (!getCurrentLocalTime(now)) {
+    now = cachedClockTime;
+  }
+  calendarViewYear = now.tm_year + 1900;
+  calendarViewMonth = now.tm_mon;
+  selectedCalendarDay = now.tm_mday > 0 ? now.tm_mday : 1;
+}
+
+void drawTodayEventReminder(const tm& now) {
+  if (!calendarReminderEnabled) {
+    display->drawLine(24, 238, display->width() - 24, 238, COLOR_PANEL);
+    return;
+  }
+  String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+  uint8_t count = countEventsOnDate(today);
+  if (!count) {
+    display->drawLine(24, 238, display->width() - 24, 238, COLOR_PANEL);
+    return;
+  }
+  String reminder = "HOJE: " + firstEventOnDate(today);
+  if (count > 1) reminder += " +" + String(count - 1);
+  if (reminder.length() > 32) reminder = reminder.substring(0, 29) + "...";
+  drawTextCentered(reminder, display->width() / 2, 238, 12, COLOR_YELLOW);
+}
+
 void drawAccentedLine(const char* asciiText, int x, int y, uint8_t size, int tildeIndex, int graveIndex, int acuteIndex, int cedillaIndex, uint16_t color) {
   (void)tildeIndex;
   (void)graveIndex;
@@ -1214,10 +1417,6 @@ void drawDetailHeader(const char* title) {
 
 void drawHomeScreen() {
   display->fillScreen(COLOR_BG);
-  drawWifiIcon(display->width() - 66, display->height() - 73);
-  drawInfoIcon(display->width() - 48, 48);
-  display->drawLine(24, 238, display->width() - 24, 238, COLOR_PANEL);
-
   struct tm now;
   if (getCurrentLocalTime(now)) {
     lastClockMinute = now.tm_min;
@@ -1231,35 +1430,32 @@ void drawHomeScreen() {
     lastFrameProgress = frameProgress;
     char timeText[6];
     snprintf(timeText, sizeof(timeText), "%02d:%02d", now.tm_hour, now.tm_min);
-    drawClockText(timeText, display->width() / 2, 132, clockFontSize);
+    drawClockText(timeText, display->width() / 2, 106, clockFontSize);
 
     char dateText[24];
     snprintf(dateText, sizeof(dateText), "%s - %02d/%02d/%04d", weekdays[now.tm_wday], now.tm_mday, now.tm_mon + 1, now.tm_year + 1900);
-    drawTextCentered(dateText, display->width() / 2, 218, dateFontSize, dateColor);
+    drawTextCentered(dateText, display->width() / 2, 198, dateFontSize, dateColor);
+    drawTodayEventReminder(now);
   } else {
     lastFramePaintMs = millis();
     drawFrameBase(accentColor);
     lastFrameProgress = getMinuteProgress(now);
     drawFrameTrailRange(dimAccentColor, 0.0f, lastFrameProgress);
-    drawTextCentered("--:--", display->width() / 2, 132, clockFontSize, clockColor);
-    drawTextCentered("--/--/----", display->width() / 2, 218, dateFontSize, dateColor);
+    drawTextCentered("--:--", display->width() / 2, 106, clockFontSize, clockColor);
+    drawTextCentered("--/--/----", display->width() / 2, 198, dateFontSize, dateColor);
   }
 
   const int footerY = display->height() - 54;
-  String footerLocation = locationName;
-  if (footerLocation == "Regiao metropolitana") footerLocation = "Reg. metropolitana";
-  if (footerLocation.length() > 17) footerLocation = footerLocation.substring(0, 16) + "...";
-  // Keep the 48 px weather glyph clear of the left seconds-frame stroke.
-  // The following labels move with it; the compact region label leaves room
-  // before the Wi-Fi glyph on the far right.
   drawWeatherIcon(weather.valid ? weather.code : 0, 56, footerY);
   if (weather.valid) {
     drawTextAt(String(weather.current, 0) + " C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
     drawTextAt("-- C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
-  drawTextCentered("-", 136, footerY, 14, COLOR_WHITE);
-  drawTextCentered(footerLocation, 202, footerY, min(cityFontSize, (uint16_t)12), cityColor);
+  drawCalendarIcon(166, footerY, infoColor);
+  drawAlarmIcon(236, footerY, infoColor);
+  drawWifiIcon(display->width() - 132, display->height() - 73);
+  drawInfoIcon(display->width() - 48, footerY);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
@@ -1405,12 +1601,74 @@ void drawInfoPage() {
   drawConfigQRCode();
 }
 
+void drawCalendarPage() {
+  drawDetailHeader("CALENDARIO");
+  static const char* monthNames[] = {"JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"};
+  static const char* weekdayNames[] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};
+  drawTextCentered(String(monthNames[calendarViewMonth]) + " " + String(calendarViewYear), 244, 75, 2, weatherColor);
+  const int previousX = display->width() - 112;
+  const int nextX = display->width() - 48;
+  display->drawLine(previousX + 6, 75, previousX - 2, 75, weatherColor);
+  display->drawLine(previousX - 2, 75, previousX + 3, 70, weatherColor);
+  display->drawLine(previousX - 2, 75, previousX + 3, 80, weatherColor);
+  display->drawLine(nextX - 6, 75, nextX + 2, 75, weatherColor);
+  display->drawLine(nextX + 2, 75, nextX - 3, 70, weatherColor);
+  display->drawLine(nextX + 2, 75, nextX - 3, 80, weatherColor);
+
+  const int gridLeft = 12;
+  const int cellWidth = (display->width() - 24) / 7;
+  const int gridTop = 108;
+  const int cellHeight = 29;
+  for (int column = 0; column < 7; column++) {
+    int centerX = gridLeft + column * cellWidth + cellWidth / 2;
+    drawTextCentered(weekdayNames[column], centerX, 99, 11, COLOR_MUTED);
+  }
+
+  struct tm firstDay = {};
+  firstDay.tm_year = calendarViewYear - 1900;
+  firstDay.tm_mon = calendarViewMonth;
+  firstDay.tm_mday = 1;
+  firstDay.tm_hour = 12;
+  mktime(&firstDay);
+  const int firstWeekday = firstDay.tm_wday;
+  const int dayCount = daysInCalendarMonth(calendarViewYear, calendarViewMonth + 1);
+  struct tm now;
+  bool haveToday = getCurrentLocalTime(now);
+  String today = haveToday ? calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday) : "";
+
+  for (int day = 1; day <= dayCount; day++) {
+    int position = firstWeekday + day - 1;
+    int row = position / 7;
+    int column = position % 7;
+    int cellX = gridLeft + column * cellWidth + 2;
+    int cellY = gridTop + row * cellHeight;
+    int centerX = gridLeft + column * cellWidth + cellWidth / 2;
+    String date = calendarDateString(calendarViewYear, calendarViewMonth + 1, day);
+    bool selected = day == selectedCalendarDay;
+    bool isToday = date == today;
+    uint16_t numberColor = isToday ? COLOR_YELLOW : COLOR_WHITE;
+    if (selected) display->drawRoundRect(cellX, cellY, cellWidth - 4, 27, 5, accentColor);
+    drawTextCentered(String(day), centerX, cellY + 12, 14, numberColor);
+    if (countEventsOnDate(date)) display->fillCircle(centerX + 19, cellY + 8, 2, weatherColor);
+  }
+
+  String selectedDate = calendarDateString(calendarViewYear, calendarViewMonth + 1, selectedCalendarDay);
+  String eventTitle = firstEventOnDate(selectedDate);
+  String detail = eventTitle.isEmpty() ? "SEM EVENTOS NESTE DIA" : eventTitle;
+  uint8_t eventCount = countEventsOnDate(selectedDate);
+  if (eventCount > 1) detail += " +" + String(eventCount - 1);
+  if (detail.length() > 38) detail = detail.substring(0, 35) + "...";
+  display->drawLine(18, 286, display->width() - 18, 286, COLOR_PANEL);
+  drawTextCentered(String(selectedCalendarDay) + "/" + String(calendarViewMonth + 1) + ": " + detail, display->width() / 2, 303, 12, eventTitle.isEmpty() ? COLOR_MUTED : COLOR_YELLOW);
+}
+
 void drawPage() {
   display->fillScreen(COLOR_BG);
   if (activePage == 0) drawHomeScreen();
   if (activePage == 1) drawWifiPage();
   if (activePage == 2) drawWeatherPage();
   if (activePage == 3) drawInfoPage();
+  if (activePage == 4) drawCalendarPage();
   display->flush();
 }
 
@@ -1457,11 +1715,43 @@ void handleTouch() {
   int previousPage = activePage;
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
-      // The weather glyph remains at the left of the footer and Wi-Fi at the
-      // right; only the page actions are mapped to their matching icons.
-      if (touchStartX < 82 && touchStartY >= display->height() - 70) activePage = 2;
-      else if (touchStartX >= display->width() - 80 && touchStartX < display->width() - 16 && touchStartY >= 16 && touchStartY < 84) activePage = 3;
-      else if (touchStartX >= display->width() - 82 && touchStartY >= display->height() - 70) activePage = 1;
+      if (touchStartY >= display->height() - 78) {
+        if (touchStartX < 128) activePage = 2;
+        else if (touchStartX >= 136 && touchStartX < 198) {
+          beginCalendarAtToday();
+          activePage = 4;
+        } else if (touchStartX >= display->width() - 146 && touchStartX < display->width() - 82) activePage = 1;
+        else if (touchStartX >= display->width() - 80) activePage = 3;
+      } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
+        beginCalendarAtToday();
+        activePage = 4;
+      }
+    } else if (activePage == 4) {
+      if (touchStartX < 52 && touchStartY < 54) {
+        activePage = 0;
+      } else if (touchStartY >= 55 && touchStartY <= 94 && touchStartX >= display->width() - 125 && touchStartX < display->width() - 62) {
+        calendarViewMonth--;
+        if (calendarViewMonth < 0) { calendarViewMonth = 11; calendarViewYear--; }
+        selectedCalendarDay = min(selectedCalendarDay, daysInCalendarMonth(calendarViewYear, calendarViewMonth + 1));
+      } else if (touchStartY >= 55 && touchStartY <= 94 && touchStartX >= display->width() - 62) {
+        calendarViewMonth++;
+        if (calendarViewMonth > 11) { calendarViewMonth = 0; calendarViewYear++; }
+        selectedCalendarDay = min(selectedCalendarDay, daysInCalendarMonth(calendarViewYear, calendarViewMonth + 1));
+      } else if (touchStartY >= 108 && touchStartY < 282 && touchStartX >= 12 && touchStartX < display->width() - 12) {
+        const int gridLeft = 12;
+        const int cellWidth = (display->width() - 24) / 7;
+        const int cellHeight = 29;
+        struct tm firstDay = {};
+        firstDay.tm_year = calendarViewYear - 1900;
+        firstDay.tm_mon = calendarViewMonth;
+        firstDay.tm_mday = 1;
+        firstDay.tm_hour = 12;
+        mktime(&firstDay);
+        int column = (touchStartX - gridLeft) / cellWidth;
+        int row = (touchStartY - 108) / cellHeight;
+        int day = row * 7 + column - firstDay.tm_wday + 1;
+        if (day >= 1 && day <= daysInCalendarMonth(calendarViewYear, calendarViewMonth + 1)) selectedCalendarDay = day;
+      }
     } else if (touchStartX < 64 && touchStartY < 58) {
       activePage = 0;
     }
@@ -1469,7 +1759,7 @@ void handleTouch() {
     activePage = 0;
   }
 
-  if (activePage != previousPage) drawPage();
+  if (activePage != previousPage || activePage == 4) drawPage();
 }
 
 void setup() {
@@ -1486,6 +1776,7 @@ void setup() {
   display->fillScreen(COLOR_BG);
   loadDeviceSettings();
   loadSavedWifiNetworks();
+  loadCalendarEvents();
   startBLEConfiguration();
   connectToKnownNetworks();
   fontRenderer.setUseRenderTask(false);

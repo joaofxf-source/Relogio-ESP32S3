@@ -1,0 +1,3 @@
+[submodule "libraries/OpenFontRender"]
+	path = libraries/OpenFontRender
+	url = https://github.com/takkaO/OpenFontRender.git

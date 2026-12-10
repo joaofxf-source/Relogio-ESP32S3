@@ -36,6 +36,12 @@ const char* WIFI_SSID_1 = SECRET_WIFI_SSID_1;
 const char* WIFI_PASS_1 = SECRET_WIFI_PASS_1;
 const char* WIFI_SSID_2 = SECRET_WIFI_SSID_2;
 const char* WIFI_PASS_2 = SECRET_WIFI_PASS_2;
+const char* WIFI_SSID_3 = SECRET_WIFI_SSID_3;
+const char* WIFI_PASS_3 = SECRET_WIFI_PASS_3;
+const uint8_t MAX_SAVED_WIFI_NETWORKS = 5;
+struct StoredWifiNetwork { String ssid; String password; };
+StoredWifiNetwork savedWifiNetworks[MAX_SAVED_WIFI_NETWORKS];
+uint8_t savedWifiNetworkCount = 0;
 
 // Coordenadas padrão de Itaguaí - RJ. A cidade é confirmada pela geocodificação
 // antes da primeira consulta do clima e também quando for alterada via BLE.
@@ -77,9 +83,9 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "1.5";
+const char* FIRMWARE_VERSION = "2.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
-const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/53d4f7e9dae0c219927149f00e262587371d7de6/config.html";
+const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/6636b024852d6f62257644d4023042c02c795277/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
 const char* BLE_SERVICE_UUID = "a11b0001-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CLOCK_FONT_UUID = "a11b0002-6f7a-4f4a-a534-4e8d1c6a9c01";
@@ -105,6 +111,8 @@ const char* BLE_LOCATION_MODE_UUID = "a11b0015-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_FONT_FAMILY_UUID = "a11b0016-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_FONT_BOLD_UUID = "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CLOCK_COLOR_UUID = "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_WIFI_NETWORK_UUID = "a11b0019-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_WIFI_LIST_UUID = "a11b001a-6f7a-4f4a-a534-4e8d1c6a9c01";
 Preferences settingsPreferences;
 BLECharacteristic* bleClockFont = nullptr;
 BLECharacteristic* bleDateFont = nullptr;
@@ -129,6 +137,7 @@ BLECharacteristic* bleLocationMode = nullptr;
 BLECharacteristic* bleFontFamily = nullptr;
 BLECharacteristic* bleFontBold = nullptr;
 BLECharacteristic* bleClockColor = nullptr;
+BLECharacteristic* bleWifiList = nullptr;
 QueueHandle_t bleSettingsQueue = nullptr;
 volatile bool bleClientConnected = false;
 bool lastBLEInfoState = false;
@@ -136,7 +145,7 @@ unsigned long lastBLEInfoRefreshMs = 0;
 
 struct BLESettingMessage {
   uint8_t setting;
-  char value[20];
+  char value[110];
 };
 
 enum BLESetting : uint8_t {
@@ -162,7 +171,8 @@ enum BLESetting : uint8_t {
   BLE_SETTING_LOCATION_MODE,
   BLE_SETTING_FONT_FAMILY,
   BLE_SETTING_FONT_BOLD,
-  BLE_SETTING_CLOCK_COLOR
+  BLE_SETTING_CLOCK_COLOR,
+  BLE_SETTING_WIFI_NETWORK
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -192,6 +202,7 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_FONT_FAMILY_UUID) message.setting = BLE_SETTING_FONT_FAMILY;
     else if (uuid == BLE_FONT_BOLD_UUID) message.setting = BLE_SETTING_FONT_BOLD;
     else if (uuid == BLE_CLOCK_COLOR_UUID) message.setting = BLE_SETTING_CLOCK_COLOR;
+    else if (uuid == BLE_WIFI_NETWORK_UUID) message.setting = BLE_SETTING_WIFI_NETWORK;
     else return;
 
     String value = characteristic->getValue();
@@ -240,6 +251,14 @@ float lastFrameProgress = 0.0f;
 unsigned long lastWeatherUpdate = 0;
 const unsigned long WEATHER_INTERVAL_MS = 5UL * 60UL * 1000UL;
 bool locationNeedsLookup = true;
+bool wifiAttemptActive = false;
+bool wifiWasConnected = false;
+int wifiAttemptIndex = 0;
+unsigned long wifiAttemptStartedMs = 0;
+unsigned long wifiNextCycleMs = 0;
+bool clockHasCachedTime = false;
+struct tm cachedClockTime = {};
+unsigned long cachedClockAtMs = 0;
 
 bool touchIsDown = false;
 uint8_t touchReleaseReads = 0;
@@ -250,23 +269,161 @@ int touchLastY = 0;
 
 const char* weekdays[] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};
 
-void connectToKnownNetworks() {
-  const char* ssids[] = {WIFI_SSID_1, WIFI_SSID_2};
-  const char* passwords[] = {WIFI_PASS_1, WIFI_PASS_2};
+int getWifiCandidateCount() {
+  return 3 + savedWifiNetworkCount;
+}
 
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  for (int network = 0; network < 2 && WiFi.status() != WL_CONNECTED; network++) {
-    WiFi.begin(ssids[network], passwords[network]);
-    unsigned long startedAt = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - startedAt < 12000) {
-      delay(250);
-    }
+bool getWifiCandidate(int index, String& ssid, String& password) {
+  const char* builtInSsids[] = {WIFI_SSID_3, WIFI_SSID_1, WIFI_SSID_2};
+  const char* builtInPasswords[] = {WIFI_PASS_3, WIFI_PASS_1, WIFI_PASS_2};
+  if (index >= 0 && index < 3) {
+    ssid = builtInSsids[index];
+    password = builtInPasswords[index];
+  } else {
+    int savedIndex = index - 3;
+    if (savedIndex < 0 || savedIndex >= savedWifiNetworkCount) return false;
+    ssid = savedWifiNetworks[savedIndex].ssid;
+    password = savedWifiNetworks[savedIndex].password;
   }
+  return !ssid.isEmpty();
+}
+
+void loadSavedWifiNetworks() {
+  Preferences wifiPreferences;
+  wifiPreferences.begin("clockwifi", true);
+  savedWifiNetworkCount = min((int)wifiPreferences.getUChar("count", 0), (int)MAX_SAVED_WIFI_NETWORKS);
+  for (uint8_t index = 0; index < savedWifiNetworkCount; index++) {
+    char ssidKey[8];
+    char passKey[8];
+    snprintf(ssidKey, sizeof(ssidKey), "ssid%u", index);
+    snprintf(passKey, sizeof(passKey), "pass%u", index);
+    savedWifiNetworks[index].ssid = wifiPreferences.getString(ssidKey, "");
+    savedWifiNetworks[index].password = wifiPreferences.getString(passKey, "");
+  }
+  wifiPreferences.end();
+}
+
+void persistSavedWifiNetworks() {
+  Preferences wifiPreferences;
+  wifiPreferences.begin("clockwifi", false);
+  wifiPreferences.putUChar("count", savedWifiNetworkCount);
+  for (uint8_t index = 0; index < MAX_SAVED_WIFI_NETWORKS; index++) {
+    char ssidKey[8];
+    char passKey[8];
+    snprintf(ssidKey, sizeof(ssidKey), "ssid%u", index);
+    snprintf(passKey, sizeof(passKey), "pass%u", index);
+    wifiPreferences.putString(ssidKey, index < savedWifiNetworkCount ? savedWifiNetworks[index].ssid : "");
+    wifiPreferences.putString(passKey, index < savedWifiNetworkCount ? savedWifiNetworks[index].password : "");
+  }
+  wifiPreferences.end();
+}
+
+String getSavedWifiNames() {
+  String names;
+  for (uint8_t index = 0; index < savedWifiNetworkCount; index++) {
+    if (!names.isEmpty()) names += '\n';
+    names += savedWifiNetworks[index].ssid;
+  }
+  return names;
+}
+
+bool storeWifiNetwork(const String& ssid, const String& password) {
+  if (ssid.isEmpty() || ssid.length() > 32 || password.length() > 63) return false;
+  int target = -1;
+  for (uint8_t index = 0; index < savedWifiNetworkCount; index++) {
+    if (savedWifiNetworks[index].ssid == ssid) { target = index; break; }
+  }
+  if (target < 0) {
+    if (savedWifiNetworkCount >= MAX_SAVED_WIFI_NETWORKS) return false;
+    target = savedWifiNetworkCount++;
+  }
+  savedWifiNetworks[target].ssid = ssid;
+  savedWifiNetworks[target].password = password;
+  persistSavedWifiNetworks();
+  if (bleWifiList) bleWifiList->setValue(getSavedWifiNames());
+  return true;
+}
+
+void startWifiAttempt() {
+  if (WiFi.status() == WL_CONNECTED || wifiAttemptActive) return;
+  int candidateCount = getWifiCandidateCount();
+  if (candidateCount == 0) return;
+  if (wifiAttemptIndex >= candidateCount) {
+    wifiAttemptIndex = 0;
+    wifiNextCycleMs = millis() + 15000;
+    return;
+  }
+  String ssid;
+  String password;
+  if (!getWifiCandidate(wifiAttemptIndex, ssid, password)) {
+    wifiAttemptIndex++;
+    return;
+  }
+  Serial.printf("Tentando Wi-Fi salvo (%d/%d)\n", wifiAttemptIndex + 1, candidateCount);
+  WiFi.disconnect(false, false);
+  WiFi.begin(ssid.c_str(), password.c_str());
+  wifiAttemptStartedMs = millis();
+  wifiAttemptActive = true;
+}
+
+void connectToKnownNetworks() {
+  loadSavedWifiNetworks();
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.setAutoReconnect(true);
+  wifiAttemptIndex = 0;
+  wifiAttemptActive = false;
+  wifiNextCycleMs = 0;
+  startWifiAttempt();
+}
+
+void serviceWifiConnection() {
+  if (WiFi.status() == WL_CONNECTED) {
+    wifiAttemptActive = false;
+    wifiAttemptIndex = 0;
+    if (!wifiWasConnected) {
+      wifiWasConnected = true;
+      Serial.printf("Wi-Fi conectado: %s | IP: %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+      syncClock();
+      lastWeatherUpdate = millis() - WEATHER_INTERVAL_MS;
+    }
+    return;
+  }
+  wifiWasConnected = false;
+  if (wifiAttemptActive && millis() - wifiAttemptStartedMs >= 12000) {
+    WiFi.disconnect(false, false);
+    wifiAttemptActive = false;
+    wifiAttemptIndex++;
+  }
+  if (!wifiAttemptActive && (wifiNextCycleMs == 0 || (long)(millis() - wifiNextCycleMs) >= 0)) startWifiAttempt();
 }
 
 void syncClock() {
   configTzTime("BRT3", "pool.ntp.org", "time.google.com");
+}
+
+bool getCurrentLocalTime(struct tm& now) {
+  struct tm systemTime;
+  if (getLocalTime(&systemTime, 0)) {
+    cachedClockTime = systemTime;
+    cachedClockAtMs = millis();
+    clockHasCachedTime = true;
+    now = systemTime;
+    return true;
+  }
+  if (!clockHasCachedTime) {
+    now = {};
+    return false;
+  }
+  unsigned long elapsedMs = millis() - cachedClockAtMs;
+  unsigned long elapsedSeconds = elapsedMs / 1000;
+  if (elapsedSeconds > 0) {
+    time_t epoch = mktime(&cachedClockTime) + elapsedSeconds;
+    localtime_r(&epoch, &cachedClockTime);
+    cachedClockAtMs += elapsedSeconds * 1000;
+  }
+  now = cachedClockTime;
+  return true;
 }
 
 void updateFirmwareUploadDate() {
@@ -471,7 +628,8 @@ bool resolveLocationForWeather() {
   url += "&longitude=";
   url += String(weatherLongitude, 5);
   url += "&localityLanguage=pt";
-  http.setTimeout(8000);
+  http.setTimeout(2000);
+  http.setConnectTimeout(2000);
   if (!http.begin(client, url)) return false;
 
   bool resolved = false;
@@ -528,6 +686,9 @@ void startBLEConfiguration() {
   bleFontFamily = service->createCharacteristic(BLEUUID(String(BLE_FONT_FAMILY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleFontBold = service->createCharacteristic(BLEUUID(String(BLE_FONT_BOLD_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleClockColor = service->createCharacteristic(BLEUUID(String(BLE_CLOCK_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  BLECharacteristic* bleWifiNetwork = service->createCharacteristic(BLEUUID(String(BLE_WIFI_NETWORK_UUID)), BLECharacteristic::PROPERTY_WRITE);
+  bleWifiList = service->createCharacteristic(BLEUUID(String(BLE_WIFI_LIST_UUID)), BLECharacteristic::PROPERTY_READ);
+  bleWifiList->setValue(getSavedWifiNames());
   bleClockFont->setCallbacks(&callbacks);
   bleDateFont->setCallbacks(&callbacks);
   bleAccent->setCallbacks(&callbacks);
@@ -551,6 +712,7 @@ void startBLEConfiguration() {
   bleFontFamily->setCallbacks(&callbacks);
   bleFontBold->setCallbacks(&callbacks);
   bleClockColor->setCallbacks(&callbacks);
+  bleWifiNetwork->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -678,6 +840,22 @@ void applyBLESettings() {
         clockColor = parseAccentColor(value);
         changed = true;
         break;
+      case BLE_SETTING_WIFI_NETWORK: {
+        int separator = value.indexOf('\n');
+        if (separator > 0) {
+          String ssid = value.substring(0, separator);
+          String password = value.substring(separator + 1);
+          if (storeWifiNetwork(ssid, password)) {
+            wifiAttemptIndex = 0;
+            wifiAttemptActive = false;
+            wifiNextCycleMs = 0;
+            Serial.println("Rede Wi-Fi salva nas configuracoes.");
+          } else {
+            Serial.println("Rede Wi-Fi invalida ou limite de redes atingido.");
+          }
+        }
+        break;
+      }
       case BLE_SETTING_ACCENT:
         accentColor = parseAccentColor(value);
         dimAccentColor = getDimAccentColor(accentColor);
@@ -741,6 +919,7 @@ void updateWeather() {
 
   WiFiClientSecure client;
   client.setInsecure();
+  client.setTimeout(2000);
   HTTPClient http;
   String url = "https://api.open-meteo.com/v1/forecast?latitude=";
   url += String(weatherLatitude, 4);
@@ -748,6 +927,8 @@ void updateWeather() {
   url += String(weatherLongitude, 4);
   url += "&current=temperature_2m,weather_code,cloud_cover,precipitation,rain,is_day&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto";
 
+  http.setTimeout(2000);
+  http.setConnectTimeout(2000);
   if (!http.begin(client, url)) return;
   int status = http.GET();
   if (status == HTTP_CODE_OK) {
@@ -919,7 +1100,14 @@ void drawFrameTrailRange(uint16_t color, float fromProgress, float toProgress) {
 float getMinuteProgress(const tm& now) {
   timeval clockTime;
   gettimeofday(&clockTime, nullptr);
-  return (now.tm_sec + clockTime.tv_usec / 1000000.0f) / 60.0f;
+  float secondWithinMinute = now.tm_sec + clockTime.tv_usec / 1000000.0f;
+  if (clockTime.tv_sec < 1700000000 && clockHasCachedTime) {
+    unsigned long elapsedMs = millis() - cachedClockAtMs;
+    secondWithinMinute = (now.tm_sec + elapsedMs / 1000.0f);
+  } else if (clockTime.tv_sec < 1700000000) {
+    secondWithinMinute = (millis() % 60000) / 1000.0f;
+  }
+  return fmodf(secondWithinMinute, 60.0f) / 60.0f;
 }
 
 void drawClockText(const String& text, int centerX, int centerY, uint16_t pixelSize) {
@@ -1021,7 +1209,7 @@ void drawHomeScreen() {
   display->drawLine(24, 238, display->width() - 24, 238, COLOR_PANEL);
 
   struct tm now;
-  if (getLocalTime(&now, 20)) {
+  if (getCurrentLocalTime(now)) {
     lastClockMinute = now.tm_min;
     lastFramePaintMs = millis();
     bool darkenThisCycle = (now.tm_min % 2) == 0;
@@ -1039,7 +1227,12 @@ void drawHomeScreen() {
     snprintf(dateText, sizeof(dateText), "%s - %02d/%02d/%04d", weekdays[now.tm_wday], now.tm_mday, now.tm_mon + 1, now.tm_year + 1900);
     drawTextCentered(dateText, display->width() / 2, 218, dateFontSize, dateColor);
   } else {
-    drawTextCentered("Sincronizando horario...", display->width() / 2, 132, syncFontSize, syncColor);
+    lastFramePaintMs = millis();
+    drawFrameBase(accentColor);
+    lastFrameProgress = getMinuteProgress(now);
+    drawFrameTrailRange(dimAccentColor, 0.0f, lastFrameProgress);
+    drawTextCentered("--:--", display->width() / 2, 132, clockFontSize, clockColor);
+    drawTextCentered("--/--/----", display->width() / 2, 218, dateFontSize, dateColor);
   }
 
   const int footerY = display->height() - 54;
@@ -1235,12 +1428,9 @@ void setup() {
   Wire.setClock(400000);
   display->fillScreen(COLOR_BG);
   loadDeviceSettings();
+  loadSavedWifiNetworks();
   startBLEConfiguration();
   connectToKnownNetworks();
-  if (WiFi.status() == WL_CONNECTED) {
-    syncClock();
-    updateWeather();
-  }
   fontRenderer.setUseRenderTask(false);
   fontRenderer.setDrawer(*display);
   FT_Error fontError = fontFamily == 0
@@ -1258,6 +1448,7 @@ void setup() {
 void loop() {
   handleTouch();
   applyBLESettings();
+  serviceWifiConnection();
   if (WiFi.status() == WL_CONNECTED) updateFirmwareUploadDate();
 
   if (activePage == 3 && bleClientConnected != lastBLEInfoState && millis() - lastBLEInfoRefreshMs >= 300) {
@@ -1270,29 +1461,30 @@ void loop() {
     updateWeather();
     if (activePage == 0 || activePage == 2) drawPage();
   }
-  if (WiFi.status() != WL_CONNECTED) {
-    connectToKnownNetworks();
-    if (WiFi.status() == WL_CONNECTED) {
-      syncClock();
-      updateWeather();
-      drawPage();
-    }
-  }
-
   if (activePage == 0) {
     struct tm now;
-    if (getLocalTime(&now, 0)) {
+    if (getCurrentLocalTime(now)) {
       if (now.tm_min != lastClockMinute) {
         drawPage();
       } else if (millis() - lastFramePaintMs >= 100) {
         bool darkenThisCycle = (now.tm_min % 2) == 0;
-        uint16_t frameTrailColor = darkenThisCycle ? COLOR_FRAME_END : COLOR_MINT;
+        uint16_t frameTrailColor = darkenThisCycle ? dimAccentColor : accentColor;
         float frameProgress = getMinuteProgress(now);
         drawFrameTrailRange(frameTrailColor, lastFrameProgress, frameProgress);
         lastFrameProgress = frameProgress;
         display->flush();
         lastFramePaintMs = millis();
       }
+    } else if (millis() - lastFramePaintMs >= 100) {
+      float frameProgress = getMinuteProgress(now);
+      if (frameProgress < lastFrameProgress) {
+        drawPage();
+      } else {
+        drawFrameTrailRange(accentColor, lastFrameProgress, frameProgress);
+        lastFrameProgress = frameProgress;
+      }
+      display->flush();
+      lastFramePaintMs = millis();
     }
   }
   delay(20);

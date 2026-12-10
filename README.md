@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **1.2**.
+Versão atual do firmware: **2.0**.
 
 ## Bibliotecas
 
@@ -10,6 +10,7 @@ Instale estas bibliotecas pelo Arduino IDE ou Arduino CLI:
 
 - **ArduinoJson 7.x**
 - **GFX Library for Arduino 1.7.0**
+- **OpenFontRender** (incluída como submódulo em `libraries/OpenFontRender`; clone com `--recurse-submodules`)
 
 Pelo Arduino CLI:
 
@@ -44,9 +45,11 @@ As credenciais ficam fora do controle de versão. Copie `secrets.h.example` para
 
 Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador HTTPS:
 
-<https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/f9ba189d61383a3e4c09dd193dcc4444c15fc4fc/config.html>
+<https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/6636b024852d6f62257644d4023042c02c795277/config.html>
 
-O configurador usa Web Bluetooth. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. A cidade e as coordenadas são editadas separadamente; as coordenadas decimais alimentam a previsão Open-Meteo.
+O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima e Wi-Fi. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização e cadastrar redes Wi-Fi adicionais pelo telefone.
+
+Sem conexão, a hora continua avançando localmente; dados externos indisponíveis são apresentados como `-` ou marcadores neutros até a próxima atualização.
 
 A data de upload exibida na tela é gravada no primeiro boot com horário NTP após cada firmware novo. Ela é persistida em NVS.
 

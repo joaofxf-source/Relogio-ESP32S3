@@ -11,6 +11,7 @@
 #include <Wire.h>
 #include <math.h>
 #include <time.h>
+#include <esp_system.h>
 #include "secrets.h"
 #include <OpenFontRender.h>
 #include "ArialRegularTTF.h"
@@ -83,7 +84,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "4.0";
+const char* FIRMWARE_VERSION = "5.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/78cdd164f53d48807e5f0e6f00d861d74e14533e/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -116,6 +117,9 @@ const char* BLE_WIFI_LIST_UUID = "a11b001a-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CALENDAR_EVENT_UUID = "a11b001b-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CALENDAR_LIST_UUID = "a11b001c-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CALENDAR_NOTIFY_UUID = "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_NTFY_TOPIC_UUID = "a11b001e-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_NTFY_ENABLED_UUID = "a11b001f-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_NTFY_TEST_UUID = "a11b0020-6f7a-4f4a-a534-4e8d1c6a9c01";
 Preferences settingsPreferences;
 BLECharacteristic* bleClockFont = nullptr;
 BLECharacteristic* bleDateFont = nullptr;
@@ -143,6 +147,9 @@ BLECharacteristic* bleClockColor = nullptr;
 BLECharacteristic* bleWifiList = nullptr;
 BLECharacteristic* bleCalendarList = nullptr;
 BLECharacteristic* bleCalendarNotify = nullptr;
+BLECharacteristic* bleNtfyTopic = nullptr;
+BLECharacteristic* bleNtfyEnabled = nullptr;
+BLECharacteristic* bleNtfyTest = nullptr;
 QueueHandle_t bleSettingsQueue = nullptr;
 volatile bool bleClientConnected = false;
 bool lastBLEInfoState = false;
@@ -179,7 +186,10 @@ enum BLESetting : uint8_t {
   BLE_SETTING_CLOCK_COLOR,
   BLE_SETTING_WIFI_NETWORK,
   BLE_SETTING_CALENDAR_EVENT,
-  BLE_SETTING_CALENDAR_NOTIFY
+  BLE_SETTING_CALENDAR_NOTIFY,
+  BLE_SETTING_NTFY_TOPIC,
+  BLE_SETTING_NTFY_ENABLED,
+  BLE_SETTING_NTFY_TEST
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -212,6 +222,9 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_WIFI_NETWORK_UUID) message.setting = BLE_SETTING_WIFI_NETWORK;
     else if (uuid == BLE_CALENDAR_EVENT_UUID) message.setting = BLE_SETTING_CALENDAR_EVENT;
     else if (uuid == BLE_CALENDAR_NOTIFY_UUID) message.setting = BLE_SETTING_CALENDAR_NOTIFY;
+    else if (uuid == BLE_NTFY_TOPIC_UUID) message.setting = BLE_SETTING_NTFY_TOPIC;
+    else if (uuid == BLE_NTFY_ENABLED_UUID) message.setting = BLE_SETTING_NTFY_ENABLED;
+    else if (uuid == BLE_NTFY_TEST_UUID) message.setting = BLE_SETTING_NTFY_TEST;
     else return;
 
     String value = characteristic->getValue();
@@ -270,6 +283,11 @@ unsigned long lastWeatherUpdate = 0;
 const unsigned long WEATHER_INTERVAL_MS = 5UL * 60UL * 1000UL;
 bool locationNeedsLookup = true;
 bool calendarReminderEnabled = true;
+bool pushNotificationsEnabled = false;
+bool ntfyTestRequested = false;
+String ntfyTopic;
+String lastCalendarPushDate;
+unsigned long lastCalendarPushAttemptMs = 0;
 bool wifiAttemptActive = false;
 bool wifiWasConnected = false;
 int wifiAttemptIndex = 0;
@@ -666,6 +684,43 @@ String urlEncode(const String& value) {
   return encoded;
 }
 
+String generateNtfyTopic() {
+  char suffix[33];
+  snprintf(suffix, sizeof(suffix), "%08lx%08lx%08lx%08lx",
+           static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(esp_random()),
+           static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(esp_random()));
+  return String("relogio-") + suffix;
+}
+
+bool isValidNtfyTopic(const String& topic) {
+  if (topic.length() < 8 || topic.length() > 64) return false;
+  for (size_t i = 0; i < topic.length(); i++) {
+    char value = topic[i];
+    if (!((value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+          (value >= '0' && value <= '9') || value == '-' || value == '_')) return false;
+  }
+  return true;
+}
+
+bool sendNtfyMessage(const String& message, const char* title) {
+  if (WiFi.status() != WL_CONNECTED || !isValidNtfyTopic(ntfyTopic)) return false;
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(7000);
+  http.setConnectTimeout(5000);
+  String url = "https://ntfy.sh/";
+  url += ntfyTopic;
+  if (!http.begin(client, url)) return false;
+  http.addHeader("Content-Type", "text/plain; charset=utf-8");
+  http.addHeader("Title", title);
+  http.addHeader("Priority", "default");
+  http.addHeader("Tags", "calendar");
+  int status = http.POST(message);
+  http.end();
+  return status >= 200 && status < 300;
+}
+
 void loadDeviceSettings() {
   settingsPreferences.begin("clockcfg", true);
   int storedClockFont = settingsPreferences.getInt("clockFont", 120);
@@ -693,9 +748,19 @@ void loadDeviceSettings() {
   fontFamily = constrain(settingsPreferences.getInt("fontFamily", 0), 0, 1);
   fontBold = settingsPreferences.getBool("fontBold", false);
   calendarReminderEnabled = settingsPreferences.getBool("calNotify", true);
+  pushNotificationsEnabled = settingsPreferences.getBool("pushEnabled", false);
+  ntfyTopic = settingsPreferences.getString("ntfyTopic", "");
+  lastCalendarPushDate = settingsPreferences.getString("pushDate", "");
   locationFromPhone = settingsPreferences.getBool("locationPhone", false);
   customLocationName = settingsPreferences.getBool("customCity", false);
   settingsPreferences.end();
+
+  if (!isValidNtfyTopic(ntfyTopic)) {
+    ntfyTopic = generateNtfyTopic();
+    settingsPreferences.begin("clockcfg", false);
+    settingsPreferences.putString("ntfyTopic", ntfyTopic);
+    settingsPreferences.end();
+  }
 
   // Migra a configuração original que vinha gravada como São Paulo.
   if (locationName.equalsIgnoreCase("SAO PAULO") &&
@@ -724,6 +789,9 @@ void saveDeviceSettings() {
   settingsPreferences.putInt("fontFamily", fontFamily);
   settingsPreferences.putBool("fontBold", fontBold);
   settingsPreferences.putBool("calNotify", calendarReminderEnabled);
+  settingsPreferences.putBool("pushEnabled", pushNotificationsEnabled);
+  settingsPreferences.putString("ntfyTopic", ntfyTopic);
+  settingsPreferences.putString("pushDate", lastCalendarPushDate);
   settingsPreferences.putString("clockColor", accentColorToString(clockColor));
   settingsPreferences.putString("dateColor", accentColorToString(dateColor));
   settingsPreferences.putString("tempColor", accentColorToString(temperatureColor));
@@ -744,6 +812,42 @@ void saveDeviceSettings() {
            (accentColor & 0x1F) * 255 / 31);
   settingsPreferences.putString("accent", accent);
   settingsPreferences.end();
+}
+
+String calendarDateString(int year, int month, int day);
+
+void processCalendarPushNotifications() {
+  if (ntfyTestRequested) {
+    ntfyTestRequested = false;
+    bool sent = sendNtfyMessage("Teste de notificacao do Relogio ESP32-S3.", "Teste do relogio");
+    if (bleNtfyTest) bleNtfyTest->setValue(sent ? "ENVIADO" : "FALHOU - confira Wi-Fi e topico");
+    Serial.println(sent ? "Notificacao de teste enviada." : "Falha ao enviar notificacao de teste.");
+  }
+
+  if (!pushNotificationsEnabled || WiFi.status() != WL_CONNECTED) return;
+  struct tm now;
+  if (!getCurrentLocalTime(now) || now.tm_hour < 8) return;
+  String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+  if (today == lastCalendarPushDate || countEventsOnDate(today) == 0) return;
+  if (lastCalendarPushAttemptMs != 0 && millis() - lastCalendarPushAttemptMs < 5UL * 60UL * 1000UL) return;
+
+  lastCalendarPushAttemptMs = millis();
+  String message = "Hoje: ";
+  bool first = true;
+  for (uint8_t i = 0; i < calendarEventCount; i++) {
+    if (calendarEvents[i].date != today) continue;
+    if (!first) message += "; ";
+    message += calendarEvents[i].title;
+    first = false;
+  }
+  bool sent = sendNtfyMessage(message, "Evento de hoje");
+  if (sent) {
+    lastCalendarPushDate = today;
+    saveDeviceSettings();
+    Serial.println("Notificacao dos eventos de hoje enviada.");
+  } else {
+    Serial.println("Falha no push do calendario; nova tentativa em cinco minutos.");
+  }
 }
 
 bool resolveLocationForWeather() {
@@ -834,8 +938,14 @@ void startBLEConfiguration() {
   BLECharacteristic* bleCalendarEvent = service->createCharacteristic(BLEUUID(String(BLE_CALENDAR_EVENT_UUID)), BLECharacteristic::PROPERTY_WRITE);
   bleCalendarList = service->createCharacteristic(BLEUUID(String(BLE_CALENDAR_LIST_UUID)), BLECharacteristic::PROPERTY_READ);
   bleCalendarNotify = service->createCharacteristic(BLEUUID(String(BLE_CALENDAR_NOTIFY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleNtfyTopic = service->createCharacteristic(BLEUUID(String(BLE_NTFY_TOPIC_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleNtfyEnabled = service->createCharacteristic(BLEUUID(String(BLE_NTFY_ENABLED_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleNtfyTest = service->createCharacteristic(BLEUUID(String(BLE_NTFY_TEST_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarList->setValue(getCalendarEventList());
   bleCalendarNotify->setValue(calendarReminderEnabled ? "1" : "0");
+  bleNtfyTopic->setValue(ntfyTopic);
+  bleNtfyEnabled->setValue(pushNotificationsEnabled ? "1" : "0");
+  bleNtfyTest->setValue("PRONTO");
   bleClockFont->setCallbacks(&callbacks);
   bleDateFont->setCallbacks(&callbacks);
   bleAccent->setCallbacks(&callbacks);
@@ -862,6 +972,9 @@ void startBLEConfiguration() {
   bleWifiNetwork->setCallbacks(&callbacks);
   bleCalendarEvent->setCallbacks(&callbacks);
   bleCalendarNotify->setCallbacks(&callbacks);
+  bleNtfyTopic->setCallbacks(&callbacks);
+  bleNtfyEnabled->setCallbacks(&callbacks);
+  bleNtfyTest->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -1012,6 +1125,21 @@ void applyBLESettings() {
       case BLE_SETTING_CALENDAR_NOTIFY:
         calendarReminderEnabled = value.toInt() != 0;
         changed = true;
+        break;
+      case BLE_SETTING_NTFY_TOPIC:
+        if (isValidNtfyTopic(value)) {
+          ntfyTopic = value;
+          if (bleNtfyTopic) bleNtfyTopic->setValue(ntfyTopic);
+          changed = true;
+        }
+        break;
+      case BLE_SETTING_NTFY_ENABLED:
+        pushNotificationsEnabled = value.toInt() != 0;
+        changed = true;
+        break;
+      case BLE_SETTING_NTFY_TEST:
+        ntfyTestRequested = true;
+        if (bleNtfyTest) bleNtfyTest->setValue("ENVIANDO");
         break;
       case BLE_SETTING_ACCENT:
         accentColor = parseAccentColor(value);
@@ -1796,6 +1924,7 @@ void setup() {
 void loop() {
   handleTouch();
   applyBLESettings();
+  processCalendarPushNotifications();
   serviceWifiConnection();
   if (WiFi.status() == WL_CONNECTED) updateFirmwareUploadDate();
 

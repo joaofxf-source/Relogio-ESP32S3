@@ -314,7 +314,14 @@
       <button class="add-network-button" id="add-calendar-event" type="button">Adicionar evento</button>
       <ul class="wifi-list" id="calendar-event-list" aria-live="polite"></ul>
       <div class="field"><label for="calendar-reminder">Lembrete no relógio</label><input id="calendar-reminder" type="checkbox" checked></div>
-      <p class="hint">Push no celular requer um aplicativo/PWA inscrito e um serviço de envio. SMS requer um gateway e conta de um provedor; o relógio sozinho não consegue enviar esses avisos.</p>
+      <div class="field"><label for="push-enabled">Enviar lembrete push para os celulares inscritos</label><input id="push-enabled" type="checkbox"></div>
+      <div class="field"><label for="ntfy-topic">Tópico de notificação (mantenha privado)</label><input id="ntfy-topic" type="text" maxlength="64" autocomplete="off" spellcheck="false"></div>
+      <div class="wifi-entry-row">
+        <button class="add-network-button" id="copy-ntfy-topic" type="button">Copiar tópico</button>
+        <button class="add-network-button" id="test-ntfy-push" type="button">Testar push</button>
+      </div>
+      <p class="hint">Configuração simples: instale o app ntfy, assine este mesmo tópico em cada celular e permita notificações. O relógio envia os eventos do dia às 8h, quando está conectado à internet. O tópico funciona como uma chave: qualquer pessoa que o descobrir pode ler ou publicar mensagens nele.</p>
+      <p class="hint">SMS não está incluído: exige um provedor de mensagens e cobrança por envio.</p>
     </section>
 
     <div class="compat" id="compatibility"></div>
@@ -326,6 +333,7 @@
     const WIFI_LIST_UUID = "a11b001a-6f7a-4f4a-a534-4e8d1c6a9c01";
     const CALENDAR_EVENT_UUID = "a11b001b-6f7a-4f4a-a534-4e8d1c6a9c01";
     const CALENDAR_LIST_UUID = "a11b001c-6f7a-4f4a-a534-4e8d1c6a9c01";
+    const NTFY_TEST_UUID = "a11b0020-6f7a-4f4a-a534-4e8d1c6a9c01";
     const CHARACTERISTICS = {
       clockFont: "a11b0002-6f7a-4f4a-a534-4e8d1c6a9c01",
       dateFont: "a11b0003-6f7a-4f4a-a534-4e8d1c6a9c01",
@@ -349,7 +357,9 @@
       fontFamily: "a11b0016-6f7a-4f4a-a534-4e8d1c6a9c01",
       fontBold: "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01",
       clockColor: "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01",
-      calendarNotify: "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01"
+      calendarNotify: "a11b001d-6f7a-4f4a-a534-4e8d1c6a9c01",
+      ntfyTopic: "a11b001e-6f7a-4f4a-a534-4e8d1c6a9c01",
+      pushEnabled: "a11b001f-6f7a-4f4a-a534-4e8d1c6a9c01"
     };
     const deviceName = "Relogio-ESP32S3";
     const encoder = new TextEncoder();
@@ -646,6 +656,8 @@
       calendarEvents = parseCalendarEvents(decoder.decode(await calendarListCharacteristic.readValue()).trim());
       renderCalendarEvents();
       document.querySelector("#calendar-reminder").checked = values.calendarNotify !== "0";
+      document.querySelector("#ntfy-topic").value = values.ntfyTopic;
+      document.querySelector("#push-enabled").checked = values.pushEnabled === "1";
       document.querySelector("#clock-font").value = values.clockFont;
       document.querySelector("#date-font").value = values.dateFont;
       document.querySelector("#temperature-font").value = values.temperatureFont;
@@ -686,7 +698,9 @@
       const latitude = Number(document.querySelector("#latitude").value);
       const longitude = Number(document.querySelector("#longitude").value);
       const city = document.querySelector("#city").value.trim();
+      const ntfyTopic = document.querySelector("#ntfy-topic").value.trim();
       if (!city) throw new Error("Digite o nome da cidade que será exibida.");
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(ntfyTopic)) throw new Error("O tópico deve ter de 8 a 64 caracteres: letras, números, hífen ou sublinhado.");
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude inválida.");
       if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new Error("Longitude inválida.");
 
@@ -715,7 +729,9 @@
         locationMode,
         latitude: latitude.toFixed(4),
         longitude: longitude.toFixed(4),
-        calendarNotify: document.querySelector("#calendar-reminder").checked ? "1" : "0"
+        calendarNotify: document.querySelector("#calendar-reminder").checked ? "1" : "0",
+        ntfyTopic,
+        pushEnabled: document.querySelector("#push-enabled").checked ? "1" : "0"
       };
       for (const [name, value] of Object.entries(values)) {
         await writeSetting(name, value);
@@ -776,6 +792,38 @@
         setStatus(error.message || "Não foi possível conectar ao relógio.", "error");
       } finally {
         connectButton.disabled = false;
+      }
+    });
+    document.querySelector("#copy-ntfy-topic").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.querySelector("#ntfy-topic").value);
+        setStatus("Tópico copiado. Assine esse mesmo tópico no app ntfy em cada celular.", "success");
+      } catch {
+        setStatus("Não foi possível copiar automaticamente. Selecione e copie o tópico manualmente.", "error");
+      }
+    });
+    document.querySelector("#test-ntfy-push").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      if (!service) { setStatus("Conecte ao relógio antes de testar o push.", "error"); return; }
+      button.disabled = true;
+      try {
+        await saveSettings();
+        const characteristic = await service.getCharacteristic(NTFY_TEST_UUID);
+        await characteristic.writeValueWithResponse(encoder.encode("TEST"));
+        setStatus("Teste enviado ao relógio; aguardando resposta do serviço...");
+        let result = "";
+        for (let attempt = 0; attempt < 36; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          result = decoder.decode(await characteristic.readValue()).trim();
+          if (result === "ENVIADO" || result.startsWith("FALHOU")) break;
+        }
+        if (result === "ENVIADO") setStatus("Push enviado. Confira se os celulares inscritos receberam a notificação.", "success");
+        else if (result.startsWith("FALHOU")) setStatus("O relógio não conseguiu enviar. Confira a conexão Wi-Fi e o tópico.", "error");
+        else setStatus("O relógio ainda não respondeu ao teste. Confira o Wi-Fi e tente novamente.", "error");
+      } catch (error) {
+        setStatus(error.message || "Não foi possível testar o push.", "error");
+      } finally {
+        button.disabled = false;
       }
     });
     saveButton.addEventListener("click", async () => {

@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **4.0**.
+Versão atual do firmware: **5.0**.
 
 ## Bibliotecas
 
@@ -49,7 +49,7 @@ Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador
 
 O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi e calendário. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais e manter até oito eventos no calendário. O relógio mostra os eventos na visualização mensal e um lembrete na tela inicial no dia correspondente.
 
-O lembrete é local, exibido no relógio. Notificações push para telefones exigem um aplicativo/PWA inscrito e um serviço de envio; SMS exige um gateway de mensagens e conta de provedor. Esses serviços externos não fazem parte do firmware atual.
+O relógio envia push de eventos do dia às 8h pelo serviço ntfy.sh quando conectado à internet. Instale o app ntfy nos celulares, assine em todos o mesmo tópico mostrado na aba Calendário e permita notificações. O tópico aleatório é público para quem o conhecer, portanto deve ser tratado como uma senha. A aba permite testar o envio. SMS exige um gateway de mensagens e conta de provedor; não faz parte do firmware.
 
 Sem conexão, a hora continua avançando localmente; dados externos indisponíveis são apresentados como `-` ou marcadores neutros até a próxima atualização.
 

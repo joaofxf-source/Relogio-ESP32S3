@@ -76,14 +76,25 @@
     .color-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
     input[type="color"] { width: 38px; height: 36px; flex: 0 0 38px; padding: 3px; border: 1px solid #c9d9e0; border-radius: 10px; background: white; cursor: pointer; }
     .color-value { overflow: hidden; white-space: nowrap; color: var(--muted); font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .preview { display: grid; gap: 3px; margin: 18px 0 3px; padding: 18px; overflow: hidden; border-radius: 15px; background: #12242c; color: white; }
-    .preview-label { color: #8ca8b0; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-    .preview-time { color: var(--cyan); font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -.07em; }
-    .preview-date { color: #d9e9ed; font-size: 16px; }
-    .preview-weather { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; color: #d9e9ed; }
-    .preview-temperature, .preview-city, .preview-sync { font-size: 15px; }
-    .preview-city { color: #9fc3cc; }
-    .preview-sync { margin-top: 8px; color: #9fc3cc; font-size: 12px; }
+    .preview-shell { margin: 18px 0 20px; padding: 15px; border: 1px solid #dce8ec; border-radius: 17px; background: #f5f9fa; }
+    .preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; color: #36525e; font-size: 12px; font-weight: 800; }
+    .preview-tabs { display: flex; gap: 6px; }
+    .preview-tab { min-height: 32px; padding: 0 10px; border: 1px solid #cbdde3; border-radius: 9px; background: white; color: #52707b; font: inherit; cursor: pointer; }
+    .preview-tab[aria-selected="true"] { border-color: var(--cyan); background: #e5f7fa; color: #08748b; }
+    .screen-preview { display: none; width: 100%; height: auto; overflow: hidden; border-radius: 12px; background: #101820; box-shadow: 0 8px 22px rgba(19, 55, 74, .16); }
+    .screen-preview.is-active { display: block; }
+    .screen-preview text { font-family: Arial, sans-serif; }
+    .preview-clock-time { font-size: 88px; font-weight: 400; letter-spacing: -4px; }
+    .preview-clock-date { font-size: 24px; }
+    .preview-footer { font-size: 16px; }
+    .preview-small-label { font-size: 12px; font-weight: 700; letter-spacing: .6px; }
+    .preview-weather-temp { font-size: 37px; }
+    .preview-weather-detail { font-size: 18px; }
+    .preview-weather-card-label { font-size: 12px; font-weight: 700; }
+    .preview-weather-card-value { font-size: 20px; }
+    .preview-wifi-label { font-size: 13px; font-weight: 700; letter-spacing: .5px; }
+    .preview-wifi-value { font-size: 20px; }
+    .preview-note { margin: 9px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
     .secondary-button, .location-button { min-height: 38px; border: 1px solid #bdd5dd; background: #f4fbfc; color: var(--cyan-dark); font-size: 12px; }
     .coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .location-button { width: 100%; margin-top: 2px; }
@@ -116,7 +127,9 @@
       .size-color-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 5px; }
       .size-color-row .range-row { grid-template-columns: minmax(0, 1fr) 48px; gap: 4px; }
       .wifi-entry-row { grid-template-columns: 1fr; gap: 0; }
-      .preview-time { font-size: 42px; }
+      .preview-shell { padding: 10px; }
+      .preview-heading { align-items: flex-start; flex-direction: column; }
+      .preview-tab { padding: 0 8px; }
     }
   </style>
 </head>
@@ -145,12 +158,68 @@
       <div class="section-heading">
         <p class="section-description">Arraste os controles e veja uma prévia antes de salvar.</p>
       </div>
-      <div class="preview" aria-label="Prévia dos tamanhos de fonte">
-        <span class="preview-label">Prévia</span>
-        <span class="preview-time" id="preview-time">12:34</span>
-        <span class="preview-date" id="preview-date">quarta-feira, 09 de dezembro</span>
-        <div class="preview-weather"><span class="preview-city" id="preview-city">Regiao metropolitana</span><span class="preview-temperature" id="preview-temperature">24 °C</span></div>
-        <span class="preview-sync" id="preview-sync">Sincronizando...</span>
+      <div class="preview-shell">
+        <div class="preview-heading">
+          <span>Prévia da tela real</span>
+          <div class="preview-tabs" role="tablist" aria-label="Telas da prévia">
+            <button class="preview-tab" type="button" role="tab" data-preview-tab="clock" aria-selected="true">Relógio</button>
+            <button class="preview-tab" type="button" role="tab" data-preview-tab="weather" aria-selected="false">Clima</button>
+            <button class="preview-tab" type="button" role="tab" data-preview-tab="wifi" aria-selected="false">Wi-Fi</button>
+          </div>
+        </div>
+        <svg class="screen-preview is-active" id="preview-screen-clock" data-preview-panel="clock" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do relógio">
+          <rect width="480" height="320" fill="#101820"/>
+          <rect x="14" y="62" width="452" height="190" rx="23" fill="none" stroke="#00a6c8" stroke-width="5"/>
+          <text id="preview-clock-time" class="preview-clock-time" x="240" y="157" text-anchor="middle" fill="#ffffff">12:34</text>
+          <text id="preview-clock-date" class="preview-clock-date" x="240" y="224" text-anchor="middle" fill="#ffffff">QUARTA-FEIRA - 09/12/2026</text>
+          <g transform="translate(36 263)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+            <circle cx="14" cy="7" r="7"/><path d="M14 -4v-5m-8 8L2 -5m24 4 4-4"/>
+          </g>
+          <text id="preview-clock-temperature" class="preview-footer" x="61" y="272" fill="#ffffff">24 C</text>
+          <text class="preview-footer" x="126" y="272" fill="#ffffff">-</text>
+          <text id="preview-clock-city" class="preview-footer" x="151" y="272" fill="#ffffff">Reg. metropolitana</text>
+          <g transform="translate(414 247)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+            <path d="M-15 -3q15-14 30 0M-10 3q10-9 20 0M-5 9q5-5 10 0"/><circle cy="15" r="2" fill="#ffffff"/>
+          </g>
+          <circle cx="441" cy="47" r="14" fill="none" stroke="#ffffff" stroke-width="3"/><text x="441" y="54" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
+        </svg>
+        <svg class="screen-preview" id="preview-screen-weather" data-preview-panel="weather" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do clima">
+          <rect width="480" height="320" fill="#101820"/><rect width="480" height="54" fill="#1b2a32"/>
+          <path d="M16 27h22m-13-9-9 9 9 9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="54" y="36" fill="#ffffff" font-size="22" font-weight="700">PREVISAO DE HOJE</text>
+          <g transform="translate(45 133)" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round">
+            <circle cx="25" cy="8" r="13"/><path d="M25-13v-8m-15 14-6-6m38 6 6-6"/>
+          </g>
+          <text id="preview-weather-temperature" class="preview-weather-temp" x="116" y="130" fill="#ffffff">24.0 C</text>
+          <text id="preview-weather-condition" class="preview-weather-detail" x="116" y="171" fill="#ffffff">Parcial nublado</text>
+          <text id="preview-weather-city" class="preview-weather-detail" x="116" y="202" fill="#ffffff">Reg. metropolitana</text>
+          <g id="preview-weather-cards" fill="#1b2a32">
+            <rect x="278" y="78" width="190" height="49" rx="7"/><rect x="278" y="136" width="190" height="49" rx="7"/><rect x="278" y="194" width="190" height="49" rx="7"/>
+          </g>
+          <g fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round">
+            <rect x="291" y="88" width="8" height="19" rx="4"/><circle cx="295" cy="110" r="4" fill="#ffffff"/><path d="M310 91v13m-4-4 4 4 4-4"/>
+            <rect x="291" y="146" width="8" height="19" rx="4"/><circle cx="295" cy="168" r="4" fill="#ffffff"/><path d="M310 164v-13m-4 4 4-4 4 4"/>
+            <path d="M290 216q8-9 16 0m-14 4h12m-9 6-2 4m6-4-2 4m6-4-2 4"/>
+          </g>
+          <g fill="#ffffff">
+            <text class="preview-weather-card-label" x="326" y="98">MINIMA</text><text id="preview-weather-min" class="preview-weather-card-value" x="326" y="119">18 C</text>
+            <text class="preview-weather-card-label" x="326" y="156">MAXIMA</text><text id="preview-weather-max" class="preview-weather-card-value" x="326" y="177">28 C</text>
+            <text class="preview-weather-card-label" x="326" y="214">CHUVA</text><text id="preview-weather-rain" class="preview-weather-card-value" x="326" y="235">10%</text>
+          </g>
+        </svg>
+        <svg class="screen-preview" id="preview-screen-wifi" data-preview-panel="wifi" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela Wi-Fi">
+          <rect width="480" height="320" fill="#101820"/><rect width="480" height="54" fill="#1b2a32"/>
+          <path d="M16 27h22m-13-9-9 9 9 9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="54" y="36" fill="#ffffff" font-size="22" font-weight="700">WI-FI</text>
+          <g id="preview-wifi-content" fill="#ffffff">
+            <text class="preview-wifi-label" x="18" y="93">REDE CONECTADA</text><text id="preview-wifi-ssid" class="preview-wifi-value" x="18" y="126">Minha rede Wi-Fi</text>
+            <text class="preview-wifi-label" x="18" y="175">ENDERECO IP</text><text id="preview-wifi-ip" class="preview-wifi-value" x="18" y="205">192.168.1.100</text>
+            <text class="preview-wifi-label" x="270" y="175">SINAL</text><text id="preview-wifi-signal" class="preview-wifi-value" x="270" y="205">-54 dBm</text>
+            <text class="preview-wifi-label" x="18" y="247">GATEWAY</text><text id="preview-wifi-gateway" class="preview-wifi-value" x="18" y="277">192.168.1.1</text>
+            <text class="preview-wifi-label" x="270" y="247">ESTADO</text><text id="preview-wifi-status" class="preview-wifi-value" x="270" y="277">CONECTADO</text>
+          </g>
+        </svg>
+        <p class="preview-note">As telas mostram a disposição real do firmware. Tamanhos e cores acompanham as opções selecionadas.</p>
       </div>
       <h2 id="appearance-heading">Aparência</h2>
       <div class="field"><label for="font-family">Fonte do relógio</label><select id="font-family"><option value="0">Arial</option><option value="1">Noto Sans (negrito)</option></select></div>
@@ -287,6 +356,18 @@
       button.addEventListener("click", () => activateSettingsTab(button.dataset.settingsTabButton));
     }
 
+    function activatePreviewTab(tab) {
+      document.querySelectorAll("[data-preview-panel]").forEach(panel => {
+        panel.classList.toggle("is-active", panel.dataset.previewPanel === tab);
+      });
+      document.querySelectorAll("[data-preview-tab]").forEach(button => {
+        button.setAttribute("aria-selected", String(button.dataset.previewTab === tab));
+      });
+    }
+    for (const button of document.querySelectorAll("[data-preview-tab]")) {
+      button.addEventListener("click", () => activatePreviewTab(button.dataset.previewTab));
+    }
+
     function setStatus(message, state = "") {
       status.textContent = message;
       status.dataset.state = state;
@@ -298,18 +379,42 @@
     }
 
     function updatePreview() {
-      document.querySelector("#preview-time").style.fontSize = `${Math.max(34, Number(document.querySelector("#clock-font").value) * .42)}px`;
-      document.querySelector("#preview-time").style.color = document.querySelector("#clock-color").value;
-      document.querySelector("#preview-date").style.fontSize = `${Math.max(12, Number(document.querySelector("#date-font").value) * .62)}px`;
-      document.querySelector("#preview-date").style.color = document.querySelector("#date-color").value;
-      document.querySelector("#preview-temperature").style.fontSize = `${Math.max(12, Number(document.querySelector("#temperature-font").value) * .75)}px`;
-      document.querySelector("#preview-temperature").style.color = document.querySelector("#temperature-color").value;
-      document.querySelector("#preview-city").style.fontSize = `${Math.max(12, Number(document.querySelector("#city-font").value) * .75)}px`;
-      document.querySelector("#preview-sync").style.fontSize = `${Math.max(11, Number(document.querySelector("#sync-font").value) * .6)}px`;
-      document.querySelector("#preview-city").style.color = document.querySelector("#city-color").value;
-      document.querySelector("#preview-sync").style.color = document.querySelector("#sync-color").value;
-      const weight = document.querySelector("#font-bold").checked || document.querySelector("#font-family").value === "1" ? "700" : "400";
-      for (const id of ["preview-time", "preview-date", "preview-temperature", "preview-city", "preview-sync"]) document.querySelector(`#${id}`).style.fontWeight = weight;
+      const value = id => document.querySelector(`#${id}`).value;
+      const setText = (id, text) => { document.querySelector(`#${id}`).textContent = text; };
+      const setStyle = (id, styles) => Object.assign(document.querySelector(`#${id}`).style, styles);
+      const family = value("font-family") === "1" ? "system-ui, sans-serif" : "Arial, sans-serif";
+      const weight = document.querySelector("#font-bold").checked || value("font-family") === "1" ? "700" : "400";
+      const cityName = value("city").trim() || "Reg. metropolitana";
+      const footerCity = cityName.length > 17 ? `${cityName.slice(0, 14)}...` : cityName;
+      const detailSize = Math.min(22, Math.max(16, Number(value("weather-detail-font")) + 2));
+      const currentSize = Math.min(34, Number(value("temperature-font")) + 8);
+      const weatherColor = value("weather-color");
+      const networkColor = value("network-color");
+
+      setText("preview-clock-city", footerCity);
+      setText("preview-weather-city", cityName.length > 15 ? `${cityName.slice(0, 12)}...` : cityName);
+      setText("preview-wifi-ssid", document.querySelector("#wifi-ssid").value.trim() || "Minha rede Wi-Fi");
+      setStyle("preview-clock-time", { fontSize: `${Math.max(40, Number(value("clock-font")) * .72)}px`, fill: value("clock-color"), fontFamily: family, fontWeight: weight });
+      setStyle("preview-clock-date", { fontSize: `${Math.max(13, Number(value("date-font")) * .75)}px`, fill: value("date-color"), fontFamily: family, fontWeight: weight });
+      document.querySelector("#preview-screen-clock rect:nth-child(2)").setAttribute("stroke", value("accent-color"));
+      setStyle("preview-clock-temperature", { fontSize: `${Math.min(18, Number(value("temperature-font")) * .9)}px`, fill: value("temperature-color"), fontFamily: family, fontWeight: weight });
+      setStyle("preview-clock-city", { fontSize: `${Math.min(12, Number(value("city-font")) * .6)}px`, fill: value("city-color"), fontFamily: family, fontWeight: weight });
+
+      setText("preview-weather-temperature", `24.0 C`);
+      setStyle("preview-weather-temperature", { fontSize: `${currentSize * .72}px`, fill: value("temperature-color"), fontFamily: family, fontWeight: weight });
+      setStyle("preview-weather-condition", { fontSize: `${Math.min(18, detailSize) * .8}px`, fill: weatherColor, fontFamily: family, fontWeight: weight });
+      setStyle("preview-weather-city", { fontSize: `${Math.min(Number(value("city-font")), detailSize, 18) * .8}px`, fill: value("city-color"), fontFamily: family, fontWeight: weight });
+      for (const id of ["preview-weather-card-label", "preview-weather-card-value"]) {
+        document.querySelectorAll(`.${id}`).forEach(node => Object.assign(node.style, { fill: weatherColor, fontFamily: family, fontWeight: weight }));
+      }
+      document.querySelectorAll("#preview-screen-weather g:not(#preview-weather-cards)").forEach(group => {
+        if (group.querySelector("path, rect, circle")) group.setAttribute("stroke", weatherColor);
+      });
+      document.querySelectorAll(".preview-weather-card-value").forEach(node => node.style.fontSize = `${Math.min(20, detailSize) * .8}px`);
+
+      document.querySelectorAll("#preview-wifi-content text").forEach(node => Object.assign(node.style, { fill: networkColor, fontFamily: family, fontWeight: weight }));
+      document.querySelectorAll(".preview-wifi-label").forEach(node => node.style.fontSize = `${Math.min(13, Number(value("network-font")) * .75)}px`);
+      document.querySelectorAll(".preview-wifi-value").forEach(node => node.style.fontSize = `${Number(value("network-font")) * .9}px`);
     }
     function combineSizeAndColorControls() {
       const pairs = [
@@ -398,7 +503,8 @@
     document.querySelector("#weather-detail-font").addEventListener("input", event => updateRangeOutput(event.target, "#weather-detail-font-value"));
     document.querySelector("#latitude").addEventListener("input", () => { locationMode = "1"; });
     document.querySelector("#longitude").addEventListener("input", () => { locationMode = "1"; });
-    document.querySelector("#city").addEventListener("input", () => { locationMode = "2"; });
+    document.querySelector("#city").addEventListener("input", () => { locationMode = "2"; updatePreview(); });
+    document.querySelector("#wifi-ssid").addEventListener("input", updatePreview);
     for (const id of ["accent-color", "clock-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color"]) {
       document.querySelector(`#${id}`).addEventListener("input", event => {
         const outputId = id === "accent-color" ? "accent-value" : `${id}-value`;

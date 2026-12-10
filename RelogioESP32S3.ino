@@ -83,7 +83,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "2.0";
+const char* FIRMWARE_VERSION = "3.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/6636b024852d6f62257644d4023042c02c795277/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -1296,27 +1296,72 @@ const char* weatherDescription(int code) {
   return "Condicao atual";
 }
 
-void drawWeatherPage() {
-  drawDetailHeader("PREVISAO DE HOJE");
-  if (!weather.valid) {
-    drawTextCentered(WiFi.status() == WL_CONNECTED ? "Aguardando previsao..." : "Sem conexao Wi-Fi", display->width() / 2, 184, weatherDetailFontSize, weatherColor);
+void drawWeatherMetricIcon(uint8_t metric, int x, int y, uint16_t color) {
+  if (metric < 2) {
+    // Thermometer plus a direction arrow: down for minimum, up for maximum.
+    display->drawRoundRect(x + 3, y - 11, 9, 21, 4, color);
+    display->drawLine(x + 7, y - 6, x + 7, y + 8, color);
+    display->fillCircle(x + 7, y + 10, 5, color);
+    const int arrowX = x + 23;
+    if (metric == 0) {
+      display->drawLine(arrowX, y - 8, arrowX, y + 8, color);
+      display->drawLine(arrowX - 5, y + 3, arrowX, y + 8, color);
+      display->drawLine(arrowX + 5, y + 3, arrowX, y + 8, color);
+    } else {
+      display->drawLine(arrowX, y + 8, arrowX, y - 8, color);
+      display->drawLine(arrowX - 5, y - 3, arrowX, y - 8, color);
+      display->drawLine(arrowX + 5, y - 3, arrowX, y - 8, color);
+    }
     return;
   }
 
-  drawWeatherIcon(weather.code, 78, 145);
-  drawTextAt(String(weather.current, 1) + " C", 116, 100, min((uint16_t)(temperatureFontSize + 8), (uint16_t)36), temperatureColor);
-  drawTextAt(weatherDescription(weather.code), 118, 155, min(weatherDetailFontSize, (uint16_t)20), weatherColor);
-  drawTextAt(locationName, 118, 184, min(min(cityFontSize, weatherDetailFontSize), (uint16_t)20), cityColor);
+  // Cloud with three raindrops.
+  display->drawCircle(x + 8, y - 1, 7, color);
+  display->drawCircle(x + 17, y - 5, 9, color);
+  display->drawCircle(x + 26, y - 1, 7, color);
+  display->drawLine(x + 2, y + 4, x + 32, y + 4, color);
+  display->drawLine(x + 8, y + 8, x + 5, y + 13, color);
+  display->drawLine(x + 18, y + 8, x + 15, y + 13, color);
+  display->drawLine(x + 28, y + 8, x + 25, y + 13, color);
+}
 
-  int rowY = 276;
-  display->fillRoundRect(12, rowY, display->width() - 24, 82, 7, COLOR_PANEL);
-  drawTextCentered("MINIMA", 64, rowY + 21, 1, weatherColor);
-  drawTextCentered("MAXIMA", 160, rowY + 21, 1, weatherColor);
-  drawTextCentered("CHUVA", 256, rowY + 21, 1, weatherColor);
-  drawTextCentered(isnan(weather.minimum) ? "--" : String(weather.minimum, 0) + " C", 64, rowY + 55, weatherDetailFontSize, weatherColor);
-  drawTextCentered(isnan(weather.maximum) ? "--" : String(weather.maximum, 0) + " C", 160, rowY + 55, weatherDetailFontSize, weatherColor);
-  String rain = weather.rainProbability >= 0 ? String(weather.rainProbability) + "%" : "--";
-  drawTextCentered(rain, 256, rowY + 55, weatherDetailFontSize, weatherColor);
+void drawWeatherPage() {
+  drawDetailHeader("PREVISAO DE HOJE");
+  const bool liveDataAvailable = weather.valid && WiFi.status() == WL_CONNECTED;
+  // Keep the same screen structure offline; only live numeric readings become dashes.
+  drawWeatherIcon(liveDataAvailable ? weather.code : 3, 78, 145);
+  const uint16_t currentSize = min((uint16_t)(temperatureFontSize + 8), (uint16_t)34);
+  const uint16_t detailSize = constrain((int)weatherDetailFontSize + 2, 16, 22);
+  drawTextAt(liveDataAvailable ? String(weather.current, 1) + " C" : "- C", 116, 100, currentSize, temperatureColor);
+  String condition = liveDataAvailable ? weatherDescription(weather.code) : "-";
+  if (condition.length() > 15) condition = condition.substring(0, 12) + "...";
+  drawTextAt(condition, 116, 153, min(detailSize, (uint16_t)18), weatherColor);
+
+  String city = locationName;
+  if (city.length() > 15) city = city.substring(0, 12) + "...";
+  drawTextAt(city, 116, 184, min(min(cityFontSize, detailSize), (uint16_t)18), cityColor);
+
+  const int cardX = 278;
+  const int cardWidth = display->width() - cardX - 12;
+  const int cardHeight = 49;
+  const int cardGap = 9;
+  const int firstCardY = 78;
+  const int valueCenterX = cardX + cardWidth / 2;
+  const uint16_t valueSize = min(detailSize, (uint16_t)20);
+  const char* labels[] = {"MINIMA", "MAXIMA", "CHUVA"};
+  const uint16_t metrics[] = {0, 1, 2};
+  String values[] = {
+    !liveDataAvailable || isnan(weather.minimum) ? "-" : String(weather.minimum, 0) + " C",
+    !liveDataAvailable || isnan(weather.maximum) ? "-" : String(weather.maximum, 0) + " C",
+    !liveDataAvailable || weather.rainProbability < 0 ? "-" : String(weather.rainProbability) + "%"
+  };
+  for (int i = 0; i < 3; i++) {
+    const int cardY = firstCardY + i * (cardHeight + cardGap);
+    display->fillRoundRect(cardX, cardY, cardWidth, cardHeight, 7, COLOR_PANEL);
+    drawWeatherMetricIcon(metrics[i], cardX + 10, cardY + cardHeight / 2, weatherColor);
+    drawTextAt(labels[i], cardX + 48, cardY + 5, 12, weatherColor);
+    drawTextAt(values[i], cardX + 48, cardY + 24, valueSize, weatherColor);
+  }
 }
 
 void drawWifiPage() {
@@ -1402,9 +1447,11 @@ void handleTouch() {
   int previousPage = activePage;
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
-      if (touchStartX < 82 && touchStartY >= display->height() - 70) activePage = 1;
+      // The weather glyph remains at the left of the footer and Wi-Fi at the
+      // right; only the page actions are mapped to their matching icons.
+      if (touchStartX < 82 && touchStartY >= display->height() - 70) activePage = 2;
       else if (touchStartX >= display->width() - 80 && touchStartX < display->width() - 16 && touchStartY >= 16 && touchStartY < 84) activePage = 3;
-      else if (touchStartX >= 180 && touchStartY >= display->height() - 70) activePage = 2;
+      else if (touchStartX >= display->width() - 82 && touchStartY >= display->height() - 70) activePage = 1;
     } else if (touchStartX < 64 && touchStartY < 58) {
       activePage = 0;
     }

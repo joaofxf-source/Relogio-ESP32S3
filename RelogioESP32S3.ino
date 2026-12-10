@@ -12,6 +12,10 @@
 #include <math.h>
 #include <time.h>
 #include "secrets.h"
+#include <OpenFontRender.h>
+#include "ArialRegularTTF.h"
+#include "NotoSans_Bold.h"
+#include "IconAssets.h"
 
 const int DISPLAY_WIDTH = 320;
 const int DISPLAY_HEIGHT = 480;
@@ -25,16 +29,23 @@ uint8_t qrModules[600];
 Arduino_DataBus* displayBus = new Arduino_ESP32QSPI(45, 47, 21, 48, 40, 39);
 Arduino_GFX* displayPanel = new Arduino_AXS15231B(displayBus, GFX_NOT_DEFINED, 0, false, DISPLAY_WIDTH, DISPLAY_HEIGHT);
 Arduino_Canvas* display = new Arduino_Canvas(DISPLAY_WIDTH, DISPLAY_HEIGHT, displayPanel, 0, 0, 0);
+OpenFontRender fontRenderer;
+bool fontRendererReady = false;
 
 const char* WIFI_SSID_1 = SECRET_WIFI_SSID_1;
 const char* WIFI_PASS_1 = SECRET_WIFI_PASS_1;
 const char* WIFI_SSID_2 = SECRET_WIFI_SSID_2;
 const char* WIFI_PASS_2 = SECRET_WIFI_PASS_2;
 
-// Altere para as coordenadas da sua cidade.
-float weatherLatitude = -23.5505;
-float weatherLongitude = -46.6333;
-String locationName = "SAO PAULO";
+// Coordenadas padrão de Itaguaí - RJ. A cidade é confirmada pela geocodificação
+// antes da primeira consulta do clima e também quando for alterada via BLE.
+const float DEFAULT_WEATHER_LATITUDE = -22.8522f;
+const float DEFAULT_WEATHER_LONGITUDE = -43.7753f;
+float weatherLatitude = DEFAULT_WEATHER_LATITUDE;
+float weatherLongitude = DEFAULT_WEATHER_LONGITUDE;
+String locationName = "Regiao metropolitana";
+bool locationFromPhone = false;
+bool customLocationName = false;
 String firmwareUploadDate = "--/--/----";
 
 const uint16_t COLOR_BG = 0x0841;
@@ -47,12 +58,28 @@ const uint16_t COLOR_YELLOW = 0xFEA0;
 const uint16_t COLOR_CORAL = 0xF2A6;
 uint16_t accentColor = COLOR_MINT;
 uint16_t dimAccentColor = COLOR_FRAME_END;
-uint8_t clockFontSize = 14;
-uint8_t dateFontSize = 4;
+uint16_t clockColor = COLOR_WHITE;
+uint16_t dateColor = COLOR_WHITE;
+uint16_t temperatureColor = COLOR_WHITE;
+uint16_t cityColor = COLOR_WHITE;
+uint16_t syncColor = COLOR_WHITE;
+uint16_t networkColor = COLOR_WHITE;
+uint16_t weatherColor = COLOR_WHITE;
+uint16_t infoColor = COLOR_WHITE;
+uint8_t fontFamily = 0; // 0 = Arial, 1 = Noto Sans Bold
+bool fontBold = false;
+uint16_t clockFontSize = 120;
+uint16_t dateFontSize = 26;
+uint16_t temperatureFontSize = 20;
+uint16_t cityFontSize = 20;
+uint16_t syncFontSize = 20;
+uint16_t networkFontSize = 16;
+uint16_t weatherDetailFontSize = 16;
+uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "1.0.0";
+const char* FIRMWARE_VERSION = "1.5";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
-const char* CONFIG_PAGE_URL = "https://cdn.jsdelivr.net/gh/joaofxf-source/Relogio-ESP32S3@main/config.html";
+const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/53d4f7e9dae0c219927149f00e262587371d7de6/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
 const char* BLE_SERVICE_UUID = "a11b0001-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CLOCK_FONT_UUID = "a11b0002-6f7a-4f4a-a534-4e8d1c6a9c01";
@@ -61,6 +88,23 @@ const char* BLE_ACCENT_UUID = "a11b0004-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CITY_UUID = "a11b0005-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_LATITUDE_UUID = "a11b0006-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_LONGITUDE_UUID = "a11b0007-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TEMPERATURE_FONT_UUID = "a11b0008-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CITY_FONT_UUID = "a11b0009-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_SYNC_FONT_UUID = "a11b000a-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_NETWORK_FONT_UUID = "a11b000b-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_WEATHER_DETAIL_FONT_UUID = "a11b000c-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_ACCENT_MODE_UUID = "a11b000d-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_DATE_COLOR_UUID = "a11b000e-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TEMPERATURE_COLOR_UUID = "a11b000f-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CITY_COLOR_UUID = "a11b0010-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_SYNC_COLOR_UUID = "a11b0011-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_NETWORK_COLOR_UUID = "a11b0012-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_WEATHER_COLOR_UUID = "a11b0013-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_INFO_COLOR_UUID = "a11b0014-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_LOCATION_MODE_UUID = "a11b0015-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_FONT_FAMILY_UUID = "a11b0016-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_FONT_BOLD_UUID = "a11b0017-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CLOCK_COLOR_UUID = "a11b0018-6f7a-4f4a-a534-4e8d1c6a9c01";
 Preferences settingsPreferences;
 BLECharacteristic* bleClockFont = nullptr;
 BLECharacteristic* bleDateFont = nullptr;
@@ -68,6 +112,23 @@ BLECharacteristic* bleAccent = nullptr;
 BLECharacteristic* bleCity = nullptr;
 BLECharacteristic* bleLatitude = nullptr;
 BLECharacteristic* bleLongitude = nullptr;
+BLECharacteristic* bleTemperatureFont = nullptr;
+BLECharacteristic* bleCityFont = nullptr;
+BLECharacteristic* bleSyncFont = nullptr;
+BLECharacteristic* bleNetworkFont = nullptr;
+BLECharacteristic* bleWeatherDetailFont = nullptr;
+BLECharacteristic* bleAccentMode = nullptr;
+BLECharacteristic* bleDateColor = nullptr;
+BLECharacteristic* bleTemperatureColor = nullptr;
+BLECharacteristic* bleCityColor = nullptr;
+BLECharacteristic* bleSyncColor = nullptr;
+BLECharacteristic* bleNetworkColor = nullptr;
+BLECharacteristic* bleWeatherColor = nullptr;
+BLECharacteristic* bleInfoColor = nullptr;
+BLECharacteristic* bleLocationMode = nullptr;
+BLECharacteristic* bleFontFamily = nullptr;
+BLECharacteristic* bleFontBold = nullptr;
+BLECharacteristic* bleClockColor = nullptr;
 QueueHandle_t bleSettingsQueue = nullptr;
 volatile bool bleClientConnected = false;
 bool lastBLEInfoState = false;
@@ -84,7 +145,24 @@ enum BLESetting : uint8_t {
   BLE_SETTING_ACCENT,
   BLE_SETTING_CITY,
   BLE_SETTING_LATITUDE,
-  BLE_SETTING_LONGITUDE
+  BLE_SETTING_LONGITUDE,
+  BLE_SETTING_TEMPERATURE_FONT,
+  BLE_SETTING_CITY_FONT,
+  BLE_SETTING_SYNC_FONT,
+  BLE_SETTING_NETWORK_FONT,
+  BLE_SETTING_WEATHER_DETAIL_FONT,
+  BLE_SETTING_ACCENT_MODE,
+  BLE_SETTING_DATE_COLOR,
+  BLE_SETTING_TEMPERATURE_COLOR,
+  BLE_SETTING_CITY_COLOR,
+  BLE_SETTING_SYNC_COLOR,
+  BLE_SETTING_NETWORK_COLOR,
+  BLE_SETTING_WEATHER_COLOR,
+  BLE_SETTING_INFO_COLOR,
+  BLE_SETTING_LOCATION_MODE,
+  BLE_SETTING_FONT_FAMILY,
+  BLE_SETTING_FONT_BOLD,
+  BLE_SETTING_CLOCK_COLOR
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -97,6 +175,23 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_CITY_UUID) message.setting = BLE_SETTING_CITY;
     else if (uuid == BLE_LATITUDE_UUID) message.setting = BLE_SETTING_LATITUDE;
     else if (uuid == BLE_LONGITUDE_UUID) message.setting = BLE_SETTING_LONGITUDE;
+    else if (uuid == BLE_TEMPERATURE_FONT_UUID) message.setting = BLE_SETTING_TEMPERATURE_FONT;
+    else if (uuid == BLE_CITY_FONT_UUID) message.setting = BLE_SETTING_CITY_FONT;
+    else if (uuid == BLE_SYNC_FONT_UUID) message.setting = BLE_SETTING_SYNC_FONT;
+    else if (uuid == BLE_NETWORK_FONT_UUID) message.setting = BLE_SETTING_NETWORK_FONT;
+    else if (uuid == BLE_WEATHER_DETAIL_FONT_UUID) message.setting = BLE_SETTING_WEATHER_DETAIL_FONT;
+    else if (uuid == BLE_ACCENT_MODE_UUID) message.setting = BLE_SETTING_ACCENT_MODE;
+    else if (uuid == BLE_DATE_COLOR_UUID) message.setting = BLE_SETTING_DATE_COLOR;
+    else if (uuid == BLE_TEMPERATURE_COLOR_UUID) message.setting = BLE_SETTING_TEMPERATURE_COLOR;
+    else if (uuid == BLE_CITY_COLOR_UUID) message.setting = BLE_SETTING_CITY_COLOR;
+    else if (uuid == BLE_SYNC_COLOR_UUID) message.setting = BLE_SETTING_SYNC_COLOR;
+    else if (uuid == BLE_NETWORK_COLOR_UUID) message.setting = BLE_SETTING_NETWORK_COLOR;
+    else if (uuid == BLE_WEATHER_COLOR_UUID) message.setting = BLE_SETTING_WEATHER_COLOR;
+    else if (uuid == BLE_INFO_COLOR_UUID) message.setting = BLE_SETTING_INFO_COLOR;
+    else if (uuid == BLE_LOCATION_MODE_UUID) message.setting = BLE_SETTING_LOCATION_MODE;
+    else if (uuid == BLE_FONT_FAMILY_UUID) message.setting = BLE_SETTING_FONT_FAMILY;
+    else if (uuid == BLE_FONT_BOLD_UUID) message.setting = BLE_SETTING_FONT_BOLD;
+    else if (uuid == BLE_CLOCK_COLOR_UUID) message.setting = BLE_SETTING_CLOCK_COLOR;
     else return;
 
     String value = characteristic->getValue();
@@ -128,8 +223,12 @@ struct WeatherData {
   float current = NAN;
   float minimum = NAN;
   float maximum = NAN;
+  float cloudCover = NAN;
+  float precipitation = NAN;
+  float rain = NAN;
   int rainProbability = -1;
   int code = -1;
+  int isDay = 1;
   bool valid = false;
 };
 
@@ -140,6 +239,7 @@ unsigned long lastFramePaintMs = 0;
 float lastFrameProgress = 0.0f;
 unsigned long lastWeatherUpdate = 0;
 const unsigned long WEATHER_INTERVAL_MS = 5UL * 60UL * 1000UL;
+bool locationNeedsLookup = true;
 
 bool touchIsDown = false;
 uint8_t touchReleaseReads = 0;
@@ -201,6 +301,15 @@ uint16_t parseAccentColor(const String& value) {
   return ((red & 0xF8) << 8) | ((green & 0xFC) << 3) | (blue >> 3);
 }
 
+String accentColorToString(uint16_t color) {
+  char value[8];
+  snprintf(value, sizeof(value), "#%02X%02X%02X",
+           ((color >> 11) & 0x1F) * 255 / 31,
+           ((color >> 5) & 0x3F) * 255 / 63,
+           (color & 0x1F) * 255 / 31);
+  return String(value);
+}
+
 uint16_t getDimAccentColor(uint16_t color) {
   uint8_t red = ((color >> 11) & 0x1F) * 0.42f;
   uint8_t green = ((color >> 5) & 0x3F) * 0.42f;
@@ -208,15 +317,99 @@ uint16_t getDimAccentColor(uint16_t color) {
   return (red << 11) | (green << 5) | blue;
 }
 
+String normalizeLocationName(const String& input) {
+  String output;
+  for (size_t index = 0; index < input.length(); index++) {
+    uint8_t character = static_cast<uint8_t>(input[index]);
+    if (character == 0xC3 && index + 1 < input.length()) {
+      uint8_t accent = static_cast<uint8_t>(input[++index]);
+      switch (accent) {
+        case 0x80: case 0x81: case 0x82: case 0x83: case 0x84: case 0x85: output += 'A'; break;
+        case 0xA0: case 0xA1: case 0xA2: case 0xA3: case 0xA4: case 0xA5: output += 'a'; break;
+        case 0x87: output += 'C'; break;
+        case 0xA7: output += 'c'; break;
+        case 0x88: case 0x89: case 0x8A: case 0x8B: output += 'E'; break;
+        case 0xA8: case 0xA9: case 0xAA: case 0xAB: output += 'e'; break;
+        case 0x8C: case 0x8D: case 0x8E: case 0x8F: output += 'I'; break;
+        case 0xAC: case 0xAD: case 0xAE: case 0xAF: output += 'i'; break;
+        case 0x91: output += 'N'; break;
+        case 0xB1: output += 'n'; break;
+        case 0x92: case 0x93: case 0x94: case 0x95: case 0x96: output += 'O'; break;
+        case 0xB2: case 0xB3: case 0xB4: case 0xB5: case 0xB6: output += 'o'; break;
+        case 0x99: case 0x9A: case 0x9B: case 0x9C: output += 'U'; break;
+        case 0xB9: case 0xBA: case 0xBB: case 0xBC: output += 'u'; break;
+        case 0x9D: output += 'Y'; break;
+        case 0xBD: case 0xBF: output += 'y'; break;
+        default: break;
+      }
+    } else if (character < 128) {
+      output += static_cast<char>(character);
+    }
+  }
+  output.trim();
+  return output;
+}
+
+String urlEncode(const String& value) {
+  const char hex[] = "0123456789ABCDEF";
+  String encoded;
+  for (size_t index = 0; index < value.length(); index++) {
+    uint8_t character = static_cast<uint8_t>(value[index]);
+    if ((character >= 'A' && character <= 'Z') ||
+        (character >= 'a' && character <= 'z') ||
+        (character >= '0' && character <= '9') ||
+        character == '-' || character == '_' || character == '.' || character == '~') {
+      encoded += static_cast<char>(character);
+    } else {
+      encoded += '%';
+      encoded += hex[character >> 4];
+      encoded += hex[character & 0x0F];
+    }
+  }
+  return encoded;
+}
+
 void loadDeviceSettings() {
   settingsPreferences.begin("clockcfg", true);
-  clockFontSize = constrain(settingsPreferences.getInt("clockFont", 14), 10, 14);
-  dateFontSize = constrain(settingsPreferences.getInt("dateFont", 4), 2, 5);
+  int storedClockFont = settingsPreferences.getInt("clockFont", 120);
+  int storedDateFont = settingsPreferences.getInt("dateFont", 26);
+  clockFontSize = storedClockFont <= 14 ? 120 : constrain(storedClockFont, 80, 160);
+  dateFontSize = storedDateFont <= 5 ? 26 : constrain(storedDateFont, 16, 42);
+  temperatureFontSize = constrain(settingsPreferences.getInt("tempFont", 20), 12, 40);
+  cityFontSize = constrain(settingsPreferences.getInt("cityFont", 20), 12, 40);
+  syncFontSize = constrain(settingsPreferences.getInt("syncFont", 20), 12, 40);
+  networkFontSize = constrain(settingsPreferences.getInt("netFont", 16), 12, 20);
+  weatherDetailFontSize = constrain(settingsPreferences.getInt("weatherFont", 16), 12, 28);
+  accentMode = constrain(settingsPreferences.getInt("accentMode", 0), 0, 1);
   weatherLatitude = settingsPreferences.getFloat("latitude", weatherLatitude);
   weatherLongitude = settingsPreferences.getFloat("longitude", weatherLongitude);
   locationName = settingsPreferences.getString("city", locationName);
   accentColor = parseAccentColor(settingsPreferences.getString("accent", "#00A6C8"));
+  clockColor = parseAccentColor(settingsPreferences.getString("clockColor", "#FFFFFF"));
+  dateColor = parseAccentColor(settingsPreferences.getString("dateColor", "#FFFFFF"));
+  temperatureColor = parseAccentColor(settingsPreferences.getString("tempColor", "#FFFFFF"));
+  cityColor = parseAccentColor(settingsPreferences.getString("cityColor", "#FFFFFF"));
+  syncColor = parseAccentColor(settingsPreferences.getString("syncColor", "#FFFFFF"));
+  networkColor = parseAccentColor(settingsPreferences.getString("netColor", "#FFFFFF"));
+  weatherColor = parseAccentColor(settingsPreferences.getString("weatherColor", "#FFFFFF"));
+  infoColor = parseAccentColor(settingsPreferences.getString("infoColor", "#FFFFFF"));
+  fontFamily = constrain(settingsPreferences.getInt("fontFamily", 0), 0, 1);
+  fontBold = settingsPreferences.getBool("fontBold", false);
+  locationFromPhone = settingsPreferences.getBool("locationPhone", false);
+  customLocationName = settingsPreferences.getBool("customCity", false);
   settingsPreferences.end();
+
+  // Migra a configuração original que vinha gravada como São Paulo.
+  if (locationName.equalsIgnoreCase("SAO PAULO") &&
+      fabsf(weatherLatitude + 23.5505f) < 0.02f &&
+      fabsf(weatherLongitude + 46.6333f) < 0.02f) {
+    weatherLatitude = DEFAULT_WEATHER_LATITUDE;
+    weatherLongitude = DEFAULT_WEATHER_LONGITUDE;
+    locationName = "Itaguai";
+  }
+  locationName = normalizeLocationName(locationName);
+  if (!locationFromPhone && !customLocationName) locationName = "Regiao metropolitana";
+  locationNeedsLookup = true;
   dimAccentColor = getDimAccentColor(accentColor);
 }
 
@@ -224,6 +417,24 @@ void saveDeviceSettings() {
   settingsPreferences.begin("clockcfg", false);
   settingsPreferences.putInt("clockFont", clockFontSize);
   settingsPreferences.putInt("dateFont", dateFontSize);
+  settingsPreferences.putInt("tempFont", temperatureFontSize);
+  settingsPreferences.putInt("cityFont", cityFontSize);
+  settingsPreferences.putInt("syncFont", syncFontSize);
+  settingsPreferences.putInt("netFont", networkFontSize);
+  settingsPreferences.putInt("weatherFont", weatherDetailFontSize);
+  settingsPreferences.putInt("accentMode", accentMode);
+  settingsPreferences.putInt("fontFamily", fontFamily);
+  settingsPreferences.putBool("fontBold", fontBold);
+  settingsPreferences.putString("clockColor", accentColorToString(clockColor));
+  settingsPreferences.putString("dateColor", accentColorToString(dateColor));
+  settingsPreferences.putString("tempColor", accentColorToString(temperatureColor));
+  settingsPreferences.putString("cityColor", accentColorToString(cityColor));
+  settingsPreferences.putString("syncColor", accentColorToString(syncColor));
+  settingsPreferences.putString("netColor", accentColorToString(networkColor));
+  settingsPreferences.putString("weatherColor", accentColorToString(weatherColor));
+  settingsPreferences.putString("infoColor", accentColorToString(infoColor));
+  settingsPreferences.putBool("locationPhone", locationFromPhone);
+  settingsPreferences.putBool("customCity", customLocationName);
   settingsPreferences.putFloat("latitude", weatherLatitude);
   settingsPreferences.putFloat("longitude", weatherLongitude);
   settingsPreferences.putString("city", locationName);
@@ -236,14 +447,62 @@ void saveDeviceSettings() {
   settingsPreferences.end();
 }
 
+bool resolveLocationForWeather() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  if (customLocationName) {
+    locationNeedsLookup = false;
+    saveDeviceSettings();
+    if (bleCity) bleCity->setValue(locationName);
+    return true;
+  }
+  if (!locationFromPhone) {
+    locationName = "Regiao metropolitana";
+    locationNeedsLookup = false;
+    saveDeviceSettings();
+    if (bleCity) bleCity->setValue(locationName);
+    return true;
+  }
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  String url = "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=";
+  url += String(weatherLatitude, 5);
+  url += "&longitude=";
+  url += String(weatherLongitude, 5);
+  url += "&localityLanguage=pt";
+  http.setTimeout(8000);
+  if (!http.begin(client, url)) return false;
+
+  bool resolved = false;
+  if (http.GET() == HTTP_CODE_OK) {
+    DynamicJsonDocument document(2048);
+    DeserializationError error = deserializeJson(document, http.getString());
+    if (!error) {
+      String resolvedName = document["city"] | "";
+      if (resolvedName.isEmpty()) resolvedName = document["locality"] | "";
+      if (resolvedName.isEmpty()) resolvedName = document["principalSubdivision"] | "";
+      if (!resolvedName.isEmpty()) {
+        locationName = normalizeLocationName(resolvedName);
+        locationNeedsLookup = false;
+        saveDeviceSettings();
+        if (bleCity) bleCity->setValue(locationName);
+        resolved = true;
+      }
+    }
+  }
+  http.end();
+  return resolved;
+}
+
 void startBLEConfiguration() {
-  bleSettingsQueue = xQueueCreate(12, sizeof(BLESettingMessage));
+  bleSettingsQueue = xQueueCreate(24, sizeof(BLESettingMessage));
   BLEDevice::init(BLE_DEVICE_NAME);
   BLEDevice::setMTU(185);
 
   BLEServer* server = BLEDevice::createServer();
   server->setCallbacks(new ClockBLEServerCallbacks());
-  BLEService* service = server->createService(BLEUUID(String(BLE_SERVICE_UUID)), 32);
+  BLEService* service = server->createService(BLEUUID(String(BLE_SERVICE_UUID)), 64);
   static SettingsCharacteristicCallbacks callbacks;
 
   bleClockFont = service->createCharacteristic(BLEUUID(String(BLE_CLOCK_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
@@ -252,12 +511,46 @@ void startBLEConfiguration() {
   bleCity = service->createCharacteristic(BLEUUID(String(BLE_CITY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleLatitude = service->createCharacteristic(BLEUUID(String(BLE_LATITUDE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleLongitude = service->createCharacteristic(BLEUUID(String(BLE_LONGITUDE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleTemperatureFont = service->createCharacteristic(BLEUUID(String(BLE_TEMPERATURE_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCityFont = service->createCharacteristic(BLEUUID(String(BLE_CITY_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleSyncFont = service->createCharacteristic(BLEUUID(String(BLE_SYNC_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleNetworkFont = service->createCharacteristic(BLEUUID(String(BLE_NETWORK_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleWeatherDetailFont = service->createCharacteristic(BLEUUID(String(BLE_WEATHER_DETAIL_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleAccentMode = service->createCharacteristic(BLEUUID(String(BLE_ACCENT_MODE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleDateColor = service->createCharacteristic(BLEUUID(String(BLE_DATE_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleTemperatureColor = service->createCharacteristic(BLEUUID(String(BLE_TEMPERATURE_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCityColor = service->createCharacteristic(BLEUUID(String(BLE_CITY_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleSyncColor = service->createCharacteristic(BLEUUID(String(BLE_SYNC_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleNetworkColor = service->createCharacteristic(BLEUUID(String(BLE_NETWORK_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleWeatherColor = service->createCharacteristic(BLEUUID(String(BLE_WEATHER_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleInfoColor = service->createCharacteristic(BLEUUID(String(BLE_INFO_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleLocationMode = service->createCharacteristic(BLEUUID(String(BLE_LOCATION_MODE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleFontFamily = service->createCharacteristic(BLEUUID(String(BLE_FONT_FAMILY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleFontBold = service->createCharacteristic(BLEUUID(String(BLE_FONT_BOLD_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleClockColor = service->createCharacteristic(BLEUUID(String(BLE_CLOCK_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleClockFont->setCallbacks(&callbacks);
   bleDateFont->setCallbacks(&callbacks);
   bleAccent->setCallbacks(&callbacks);
   bleCity->setCallbacks(&callbacks);
   bleLatitude->setCallbacks(&callbacks);
   bleLongitude->setCallbacks(&callbacks);
+  bleTemperatureFont->setCallbacks(&callbacks);
+  bleCityFont->setCallbacks(&callbacks);
+  bleSyncFont->setCallbacks(&callbacks);
+  bleNetworkFont->setCallbacks(&callbacks);
+  bleWeatherDetailFont->setCallbacks(&callbacks);
+  bleAccentMode->setCallbacks(&callbacks);
+  bleDateColor->setCallbacks(&callbacks);
+  bleTemperatureColor->setCallbacks(&callbacks);
+  bleCityColor->setCallbacks(&callbacks);
+  bleSyncColor->setCallbacks(&callbacks);
+  bleNetworkColor->setCallbacks(&callbacks);
+  bleWeatherColor->setCallbacks(&callbacks);
+  bleInfoColor->setCallbacks(&callbacks);
+  bleLocationMode->setCallbacks(&callbacks);
+  bleFontFamily->setCallbacks(&callbacks);
+  bleFontBold->setCallbacks(&callbacks);
+  bleClockColor->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -269,6 +562,23 @@ void startBLEConfiguration() {
   bleCity->setValue(locationName);
   bleLatitude->setValue(String(weatherLatitude, 4));
   bleLongitude->setValue(String(weatherLongitude, 4));
+  bleTemperatureFont->setValue(String(temperatureFontSize));
+  bleCityFont->setValue(String(cityFontSize));
+  bleSyncFont->setValue(String(syncFontSize));
+  bleNetworkFont->setValue(String(networkFontSize));
+  bleWeatherDetailFont->setValue(String(weatherDetailFontSize));
+  bleAccentMode->setValue(String(accentMode));
+  bleDateColor->setValue(accentColorToString(dateColor));
+  bleTemperatureColor->setValue(accentColorToString(temperatureColor));
+  bleCityColor->setValue(accentColorToString(cityColor));
+  bleSyncColor->setValue(accentColorToString(syncColor));
+  bleNetworkColor->setValue(accentColorToString(networkColor));
+  bleWeatherColor->setValue(accentColorToString(weatherColor));
+  bleInfoColor->setValue(accentColorToString(infoColor));
+  bleLocationMode->setValue(locationFromPhone ? "1" : customLocationName ? "2" : "0");
+  bleFontFamily->setValue(String(fontFamily));
+  bleFontBold->setValue(fontBold ? "1" : "0");
+  bleClockColor->setValue(accentColorToString(clockColor));
   service->start();
 
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
@@ -283,15 +593,89 @@ void applyBLESettings() {
   if (!bleSettingsQueue) return;
   BLESettingMessage message;
   bool changed = false;
+  bool locationChanged = false;
+  bool fontChanged = false;
   while (xQueueReceive(bleSettingsQueue, &message, 0) == pdTRUE) {
     String value = message.value;
     switch (message.setting) {
       case BLE_SETTING_CLOCK_FONT:
-        clockFontSize = constrain(value.toInt(), 10, 14);
+        clockFontSize = constrain(value.toInt(), 80, 160);
         changed = true;
         break;
       case BLE_SETTING_DATE_FONT:
-        dateFontSize = constrain(value.toInt(), 2, 5);
+        dateFontSize = constrain(value.toInt(), 16, 42);
+        changed = true;
+        break;
+      case BLE_SETTING_TEMPERATURE_FONT:
+        temperatureFontSize = constrain(value.toInt(), 12, 40);
+        changed = true;
+        break;
+      case BLE_SETTING_CITY_FONT:
+        cityFontSize = constrain(value.toInt(), 12, 40);
+        changed = true;
+        break;
+      case BLE_SETTING_SYNC_FONT:
+        syncFontSize = constrain(value.toInt(), 12, 40);
+        changed = true;
+        break;
+      case BLE_SETTING_NETWORK_FONT:
+        networkFontSize = constrain(value.toInt(), 12, 20);
+        changed = true;
+        break;
+      case BLE_SETTING_WEATHER_DETAIL_FONT:
+        weatherDetailFontSize = constrain(value.toInt(), 12, 28);
+        changed = true;
+        break;
+      case BLE_SETTING_ACCENT_MODE:
+        accentMode = constrain(value.toInt(), 0, 1);
+        changed = true;
+        break;
+      case BLE_SETTING_DATE_COLOR:
+        dateColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_TEMPERATURE_COLOR:
+        temperatureColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_CITY_COLOR:
+        cityColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_SYNC_COLOR:
+        syncColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_NETWORK_COLOR:
+        networkColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_WEATHER_COLOR:
+        weatherColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_INFO_COLOR:
+        infoColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_LOCATION_MODE:
+        locationFromPhone = value.toInt() == 1;
+        customLocationName = value.toInt() == 2;
+        if (!locationFromPhone && !customLocationName) locationName = "Regiao metropolitana";
+        locationNeedsLookup = locationFromPhone;
+        changed = true;
+        break;
+      case BLE_SETTING_FONT_FAMILY:
+        fontFamily = constrain(value.toInt(), 0, 1);
+        fontChanged = true;
+        changed = true;
+        break;
+      case BLE_SETTING_FONT_BOLD:
+        fontBold = value.toInt() != 0;
+        changed = true;
+        break;
+      case BLE_SETTING_CLOCK_COLOR:
+        clockColor = parseAccentColor(value);
         changed = true;
         break;
       case BLE_SETTING_ACCENT:
@@ -301,15 +685,21 @@ void applyBLESettings() {
         break;
       case BLE_SETTING_CITY:
         if (value.length() > 0 && value.length() <= 19) {
-          locationName = value;
+          locationName = normalizeLocationName(value);
+          customLocationName = true;
+          locationFromPhone = false;
+          locationNeedsLookup = false;
           changed = true;
+          locationChanged = true;
         }
         break;
       case BLE_SETTING_LATITUDE: {
         float latitude = value.toFloat();
         if (latitude >= -90.0f && latitude <= 90.0f) {
           weatherLatitude = latitude;
+          locationNeedsLookup = true;
           changed = true;
+          locationChanged = true;
         }
         break;
       }
@@ -317,7 +707,9 @@ void applyBLESettings() {
         float longitude = value.toFloat();
         if (longitude >= -180.0f && longitude <= 180.0f) {
           weatherLongitude = longitude;
+          locationNeedsLookup = true;
           changed = true;
+          locationChanged = true;
         }
         break;
       }
@@ -325,15 +717,27 @@ void applyBLESettings() {
   }
 
   if (changed) {
+    if (fontChanged) {
+      fontRenderer.unloadFont();
+      FT_Error error = fontFamily == 0
+        ? fontRenderer.loadFont(ArialRegularTTF, ArialRegularTTFSize)
+        : fontRenderer.loadFont(NotoSans_Bold, sizeof(NotoSans_Bold));
+      fontRendererReady = error == 0;
+      Serial.printf("Fonte selecionada carregada (id %u): 0x%02X\n", fontFamily, error);
+    }
     saveDeviceSettings();
-    lastWeatherUpdate = 0;
-    updateWeather();
+    if (locationChanged) {
+      lastWeatherUpdate = 0;
+      updateWeather();
+    }
     drawPage();
   }
 }
 
 void updateWeather() {
   if (WiFi.status() != WL_CONNECTED) return;
+
+  if (locationNeedsLookup) resolveLocationForWeather();
 
   WiFiClientSecure client;
   client.setInsecure();
@@ -342,19 +746,50 @@ void updateWeather() {
   url += String(weatherLatitude, 4);
   url += "&longitude=";
   url += String(weatherLongitude, 4);
-  url += "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto";
+  url += "&current=temperature_2m,weather_code,cloud_cover,precipitation,rain,is_day&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto";
 
   if (!http.begin(client, url)) return;
   int status = http.GET();
   if (status == HTTP_CODE_OK) {
-    DynamicJsonDocument document(4096);
+    DynamicJsonDocument document(8192);
     DeserializationError error = deserializeJson(document, http.getString());
     if (!error) {
       weather.current = document["current"]["temperature_2m"] | NAN;
       weather.code = document["current"]["weather_code"] | -1;
+      weather.cloudCover = document["current"]["cloud_cover"] | NAN;
+      weather.precipitation = document["current"]["precipitation"] | NAN;
+      weather.rain = document["current"]["rain"] | NAN;
+      weather.isDay = document["current"]["is_day"] | 1;
+      // WMO weather_code can include precipitation from the preceding 15 minutes.
+      // If it is only a trace and there is no measurable rain now, render the
+      // current daytime sky condition instead of a lingering rain/drop icon.
+      if (weather.isDay && weather.code >= 51 && weather.code <= 67 &&
+          !isnan(weather.cloudCover) && !isnan(weather.precipitation) &&
+          weather.precipitation < 0.1f && (isnan(weather.rain) || weather.rain < 0.1f)) {
+        weather.code = weather.cloudCover < 25.0f ? 0 : weather.cloudCover < 70.0f ? 2 : 3;
+      }
       weather.maximum = document["daily"]["temperature_2m_max"][0] | NAN;
       weather.minimum = document["daily"]["temperature_2m_min"][0] | NAN;
       weather.rainProbability = document["daily"]["precipitation_probability_max"][0] | -1;
+
+      float hourlyMinimum = NAN;
+      float hourlyMaximum = NAN;
+      int hourlyRainProbability = -1;
+      JsonArrayConst hourlyTemperatures = document["hourly"]["temperature_2m"].as<JsonArrayConst>();
+      JsonArrayConst hourlyRain = document["hourly"]["precipitation_probability"].as<JsonArrayConst>();
+      for (JsonVariantConst item : hourlyTemperatures) {
+        float value = item.as<float>();
+        if (isnan(value)) continue;
+        hourlyMinimum = isnan(hourlyMinimum) ? value : min(hourlyMinimum, value);
+        hourlyMaximum = isnan(hourlyMaximum) ? value : max(hourlyMaximum, value);
+      }
+      for (JsonVariantConst item : hourlyRain) {
+        if (item.isNull()) continue;
+        hourlyRainProbability = max(hourlyRainProbability, item.as<int>());
+      }
+      if (isnan(weather.minimum)) weather.minimum = hourlyMinimum;
+      if (isnan(weather.maximum)) weather.maximum = hourlyMaximum;
+      if (weather.rainProbability < 0) weather.rainProbability = hourlyRainProbability;
       weather.valid = !isnan(weather.current);
     }
   }
@@ -362,23 +797,38 @@ void updateWeather() {
   lastWeatherUpdate = millis();
 }
 
-void drawTextCentered(const String& text, int x, int y, uint8_t size, uint16_t color) {
-  display->setTextSize(size);
-  display->setTextColor(color);
-  int16_t boundsX;
-  int16_t boundsY;
-  uint16_t boundsWidth;
-  uint16_t boundsHeight;
-  display->getTextBounds(text.c_str(), 0, 0, &boundsX, &boundsY, &boundsWidth, &boundsHeight);
-  display->setCursor(x - boundsWidth / 2 - boundsX, y - boundsHeight / 2 - boundsY);
-  display->print(text);
+uint16_t normalizeFontPixelSize(uint16_t pixelSize) {
+  if (pixelSize <= 3) return 10;
+  if (pixelSize <= 5) return 20;
+  if (pixelSize <= 11) return 30;
+  return pixelSize;
+}
+
+void prepareText(uint16_t pixelSize, uint16_t color) {
+  fontRenderer.setFontSize(normalizeFontPixelSize(pixelSize));
+  fontRenderer.setFontColor(color);
+  fontRenderer.setBackgroundColor(COLOR_BG);
+}
+
+void prepareClockText(uint16_t pixelSize, uint16_t color) {
+  fontRenderer.setFontSize(pixelSize);
+  fontRenderer.setFontColor(color);
+  fontRenderer.setBackgroundColor(COLOR_BG);
+}
+
+void drawTextCentered(const String& text, int x, int y, uint16_t pixelSize, uint16_t color) {
+  if (!fontRendererReady) return;
+  prepareText(pixelSize, color);
+  fontRenderer.setAlignment(Align::MiddleCenter);
+  fontRenderer.drawString(text.c_str(), x, y, color, COLOR_BG, Layout::Horizontal);
+  if (fontBold) fontRenderer.drawString(text.c_str(), x + 1, y, color, COLOR_BG, Layout::Horizontal);
 }
 
 void drawFrameBase(uint16_t color) {
-  int x = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 18 : 3;
-  int y = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 62 : 3;
-  int width = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 444 : display->width() - 6;
-  int height = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 138 : display->height() - 6;
+  int x = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 18 : 12;
+  int y = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 62 : 12;
+  int width = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 444 : display->width() - 24;
+  int height = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 138 : display->height() - 24;
   const int thickness = 6;
   const int radius = 20;
   for (int inset = 0; inset < thickness; inset++) {
@@ -387,10 +837,10 @@ void drawFrameBase(uint16_t color) {
 }
 
 void getFrameGeometry(int& left, int& top, int& right, int& bottom, float& radius) {
-  const int frameX = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 18 : 3;
-  const int frameY = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 62 : 3;
-  const int frameWidth = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 444 : display->width() - 6;
-  const int frameHeight = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 138 : display->height() - 6;
+  const int frameX = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 18 : 12;
+  const int frameY = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 62 : 12;
+  const int frameWidth = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 444 : display->width() - 24;
+  const int frameHeight = CLOCK_FRAME_MODE == FRAME_AROUND_TIME ? 138 : display->height() - 24;
   const int thickness = 6;
   left = frameX + thickness / 2;
   top = frameY + thickness / 2;
@@ -472,73 +922,57 @@ float getMinuteProgress(const tm& now) {
   return (now.tm_sec + clockTime.tv_usec / 1000000.0f) / 60.0f;
 }
 
-void drawClockText(const String& text, int centerX, int centerY, uint8_t size) {
-  display->setTextSize(size);
-  display->setTextColor(COLOR_WHITE);
-  int16_t boundsX;
-  int16_t boundsY;
-  uint16_t boundsWidth;
-  uint16_t boundsHeight;
-  display->getTextBounds(text.c_str(), 0, 0, &boundsX, &boundsY, &boundsWidth, &boundsHeight);
-  int renderedWidth = boundsWidth + 2;
-  int textX = centerX - renderedWidth / 2 - boundsX;
-  int textY = centerY - boundsHeight / 2 - boundsY;
-  display->setCursor(textX, textY);
-  display->print(text);
-  display->setCursor(textX + 2, textY);
-  display->print(text);
+void drawClockText(const String& text, int centerX, int centerY, uint16_t pixelSize) {
+  if (!fontRendererReady) return;
+  prepareClockText(pixelSize, clockColor);
+  fontRenderer.setAlignment(Align::MiddleCenter);
+  fontRenderer.drawString(text.c_str(), centerX, centerY, clockColor, COLOR_BG, Layout::Horizontal);
+  if (fontBold) fontRenderer.drawString(text.c_str(), centerX + 1, centerY, clockColor, COLOR_BG, Layout::Horizontal);
 }
 
-void drawTextAt(const String& text, int x, int y, uint8_t size, uint16_t color) {
-  display->setTextSize(size);
-  display->setTextColor(color);
-  display->setCursor(x, y);
-  display->print(text);
+void drawTextAt(const String& text, int x, int y, uint16_t pixelSize, uint16_t color) {
+  if (!fontRendererReady) return;
+  prepareText(pixelSize, color);
+  fontRenderer.setAlignment(Align::TopLeft);
+  fontRenderer.drawString(text.c_str(), x, y, color, COLOR_BG, Layout::Horizontal);
+  if (fontBold) fontRenderer.drawString(text.c_str(), x + 1, y, color, COLOR_BG, Layout::Horizontal);
 }
 
-void drawWifiIndicator(int x, int y) {
-  int rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -100;
-  int bars = rssi > -55 ? 4 : rssi > -67 ? 3 : rssi > -78 ? 2 : rssi > -90 ? 1 : 0;
-  for (int bar = 0; bar < 4; bar++) {
-    int height = 4 + bar * 3;
-    uint16_t color = bar < bars ? accentColor : COLOR_PANEL;
-    display->fillRoundRect(x + bar * 7, y + 13 - height, 5, height, 2, color);
+uint16_t blendIconColor(uint16_t background, uint16_t foreground, uint8_t alpha) {
+  uint32_t inverse = 255 - alpha;
+  uint16_t red = ((background >> 11) & 0x1F) * inverse + ((foreground >> 11) & 0x1F) * alpha;
+  uint16_t green = ((background >> 5) & 0x3F) * inverse + ((foreground >> 5) & 0x3F) * alpha;
+  uint16_t blue = (background & 0x1F) * inverse + (foreground & 0x1F) * alpha;
+  return (((red / 255) & 0x1F) << 11) | (((green / 255) & 0x3F) << 5) | ((blue / 255) & 0x1F);
+}
+
+void drawAlphaIcon(const uint8_t* alpha, int size, int x, int y, uint16_t color) {
+  for (int row = 0; row < size; row++) {
+    for (int column = 0; column < size; column++) {
+      uint8_t opacity = pgm_read_byte(alpha + row * size + column);
+      if (opacity > 3) {
+        display->drawPixel(x + column, y + row, blendIconColor(COLOR_BG, color, opacity));
+      }
+    }
   }
 }
 
 void drawWifiIcon(int x, int y) {
-  display->drawCircle(x + 14, y + 13, 12, accentColor);
-  display->drawCircle(x + 14, y + 13, 7, accentColor);
-  display->fillCircle(x + 14, y + 13, 2, accentColor);
-  drawWifiIndicator(x + 28, y + 1);
+  int rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -100;
+  uint8_t ramp = WiFi.status() != WL_CONNECTED ? 5 : rssi > -55 ? 4 : rssi > -67 ? 3 : rssi > -75 ? 2 : rssi > -85 ? 1 : 0;
+  drawAlphaIcon(wifi_ramp_alpha + static_cast<uint16_t>(ramp) * 32 * 32, 32, x + 2, y + 3, networkColor);
 }
 
 void drawInfoIcon(int centerX, int centerY) {
-  display->drawCircle(centerX, centerY, 13, accentColor);
-  display->fillCircle(centerX, centerY - 5, 1, accentColor);
-  display->fillRoundRect(centerX - 1, centerY - 1, 3, 10, 1, accentColor);
+  drawAlphaIcon(info_icon_alpha, 32, centerX - 16, centerY - 16, infoColor);
 }
 
 void drawAccentedLine(const char* asciiText, int x, int y, uint8_t size, int tildeIndex, int graveIndex, int acuteIndex, int cedillaIndex, uint16_t color) {
+  (void)tildeIndex;
+  (void)graveIndex;
+  (void)acuteIndex;
+  (void)cedillaIndex;
   drawTextAt(asciiText, x, y, size, color);
-  const int cellWidth = 6 * size;
-  if (tildeIndex >= 0) {
-    int markX = x + tildeIndex * cellWidth + cellWidth / 2 - 2;
-    display->drawLine(markX, y - 2, markX + 2, y - 4, color);
-    display->drawLine(markX + 2, y - 4, markX + 4, y - 2, color);
-  }
-  if (graveIndex >= 0) {
-    int markX = x + graveIndex * cellWidth + cellWidth / 2 - 1;
-    display->drawLine(markX + 2, y - 2, markX, y - 4, color);
-  }
-  if (acuteIndex >= 0) {
-    int markX = x + acuteIndex * cellWidth + cellWidth / 2 - 1;
-    display->drawLine(markX, y - 2, markX + 2, y - 4, color);
-  }
-  if (cedillaIndex >= 0) {
-    int markX = x + cedillaIndex * cellWidth + cellWidth / 2 - 1;
-    display->drawLine(markX, y + 7 * size, markX + 2, y + 9 * size, color);
-  }
 }
 
 void drawQRCodeModules(const uint8_t* modules, uint8_t moduleCount) {
@@ -573,16 +1007,17 @@ void drawConfigQRCode() {
 
 void drawDetailHeader(const char* title) {
   display->fillRect(0, 0, display->width(), 54, COLOR_PANEL);
-  display->drawLine(16, 27, 38, 27, accentColor);
-  display->drawLine(16, 27, 25, 18, accentColor);
-  display->drawLine(16, 27, 25, 36, accentColor);
-  drawTextAt(title, 54, 18, 2, COLOR_WHITE);
+  uint16_t headerColor = activePage == 1 ? networkColor : activePage == 2 ? weatherColor : infoColor;
+  display->drawLine(16, 27, 38, 27, headerColor);
+  display->drawLine(16, 27, 25, 18, headerColor);
+  display->drawLine(16, 27, 25, 36, headerColor);
+  drawTextAt(title, 54, 18, 2, headerColor);
 }
 
 void drawHomeScreen() {
   display->fillScreen(COLOR_BG);
-  drawWifiIcon(20, display->height() - 60);
-  drawInfoIcon(252, display->height() - 47);
+  drawWifiIcon(display->width() - 66, display->height() - 73);
+  drawInfoIcon(display->width() - 48, 48);
   display->drawLine(24, 238, display->width() - 24, 238, COLOR_PANEL);
 
   struct tm now;
@@ -602,42 +1037,61 @@ void drawHomeScreen() {
 
     char dateText[24];
     snprintf(dateText, sizeof(dateText), "%s - %02d/%02d/%04d", weekdays[now.tm_wday], now.tm_mday, now.tm_mon + 1, now.tm_year + 1900);
-    drawTextCentered(dateText, display->width() / 2, 218, dateFontSize, accentColor);
+    drawTextCentered(dateText, display->width() / 2, 218, dateFontSize, dateColor);
   } else {
-    drawTextCentered("Sincronizando horario...", display->width() / 2, 132, 2, COLOR_MUTED);
+    drawTextCentered("Sincronizando horario...", display->width() / 2, 132, syncFontSize, syncColor);
   }
 
+  const int footerY = display->height() - 54;
+  String footerLocation = locationName;
+  if (footerLocation == "Regiao metropolitana") footerLocation = "Reg. metropolitana";
+  if (footerLocation.length() > 17) footerLocation = footerLocation.substring(0, 16) + "...";
+  // Keep the 48 px weather glyph clear of the left seconds-frame stroke.
+  // The following labels move with it; the compact region label leaves room
+  // before the Wi-Fi glyph on the far right.
+  drawWeatherIcon(weather.valid ? weather.code : 0, 56, footerY);
   if (weather.valid) {
-    drawWeatherIcon(weather.code, display->width() - 124, 278);
-    drawTextAt(String(weather.current, 0) + " C", display->width() - 96, 263, 3, COLOR_WHITE);
-    drawTextAt(locationName, 82, display->height() - 41, 1, COLOR_MUTED);
-    drawTextAt("CLIMA", display->width() - 96, 294, 1, COLOR_MUTED);
+    drawTextAt(String(weather.current, 0) + " C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
-    drawTextAt("-- C", display->width() - 96, 263, 3, COLOR_MUTED);
-    drawTextAt(locationName, 82, display->height() - 41, 1, COLOR_MUTED);
-    drawTextAt("CLIMA", display->width() - 96, 294, 1, COLOR_MUTED);
+    drawTextAt("-- C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
+  drawTextCentered("-", 136, footerY, 14, COLOR_WHITE);
+  drawTextCentered(footerLocation, 202, footerY, min(cityFontSize, (uint16_t)12), cityColor);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
-  uint16_t iconColor = COLOR_YELLOW;
-  if (code >= 51 && code <= 67) iconColor = accentColor;
-  if (code >= 71 && code <= 86) iconColor = COLOR_WHITE;
-  if (code >= 95) iconColor = COLOR_CORAL;
-  display->fillCircle(x, y, 15, iconColor);
-  if (code >= 1 && code <= 3) {
-    display->fillCircle(x + 10, y + 8, 10, COLOR_BG);
-    display->fillCircle(x + 20, y + 7, 8, COLOR_BG);
-    display->fillRoundRect(x + 2, y + 7, 26, 10, 5, COLOR_MUTED);
-  } else if (code >= 51) {
-    display->drawLine(x - 8, y + 20, x - 11, y + 27, accentColor);
-    display->drawLine(x, y + 20, x - 3, y + 27, accentColor);
-    display->drawLine(x + 8, y + 20, x + 5, y + 27, accentColor);
+  const uint16_t* bitmap = weather_cloudy;
+  const uint8_t* mask = weather_cloudy_mask;
+  if (code == 0) {
+    bitmap = weather_sunny;
+    mask = weather_sunny_mask;
+  } else if (code == 1 || code == 2) {
+    bitmap = weather_partly_cloudy;
+    mask = weather_partly_cloudy_mask;
+  } else if (code == 3 || code == 45 || code == 48) {
+    bitmap = weather_cloudy;
+    mask = weather_cloudy_mask;
+  } else if (code >= 51 && code <= 57) {
+    bitmap = weather_drizzle;
+    mask = weather_drizzle_mask;
+  } else if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) {
+    bitmap = weather_heavy_rain;
+    mask = weather_heavy_rain_mask;
+  } else if (code >= 71 && code <= 77 || code >= 85 && code <= 86) {
+    bitmap = weather_heavy_snow;
+    mask = weather_heavy_snow_mask;
+  } else if (code >= 95) {
+    bitmap = weather_strong_thunderstorms;
+    mask = weather_strong_thunderstorms_mask;
+  } else if (code == 79) {
+    bitmap = weather_windy;
+    mask = weather_windy_mask;
   }
+  display->draw16bitRGBBitmapWithMask(x - WEATHER_ICON_SIZE / 2, y - WEATHER_ICON_SIZE / 2, bitmap, mask, WEATHER_ICON_SIZE, WEATHER_ICON_SIZE);
 }
 
 const char* weatherDescription(int code) {
-  if (code == 0) return "Céu limpo";
+  if (code == 0) return "Ceu limpo";
   if (code <= 3) return "Parcialmente nublado";
   if (code == 45 || code == 48) return "Neblina";
   if (code <= 57) return "Garoa";
@@ -650,52 +1104,56 @@ const char* weatherDescription(int code) {
 }
 
 void drawWeatherPage() {
-  drawDetailHeader("CLIMA DE HOJE");
+  drawDetailHeader("PREVISAO DE HOJE");
   if (!weather.valid) {
-    drawTextCentered(WiFi.status() == WL_CONNECTED ? "Aguardando previsao..." : "Sem conexao Wi-Fi", display->width() / 2, 184, 2, COLOR_MUTED);
+    drawTextCentered(WiFi.status() == WL_CONNECTED ? "Aguardando previsao..." : "Sem conexao Wi-Fi", display->width() / 2, 184, weatherDetailFontSize, weatherColor);
     return;
   }
 
-  drawWeatherIcon(weather.code, 115, 144);
-  drawTextAt(String(weather.current, 1) + " C", 165, 114, 6, COLOR_WHITE);
-  drawTextAt(weatherDescription(weather.code), 168, 183, 2, COLOR_MUTED);
+  drawWeatherIcon(weather.code, 78, 145);
+  drawTextAt(String(weather.current, 1) + " C", 116, 100, min((uint16_t)(temperatureFontSize + 8), (uint16_t)36), temperatureColor);
+  drawTextAt(weatherDescription(weather.code), 118, 155, min(weatherDetailFontSize, (uint16_t)20), weatherColor);
+  drawTextAt(locationName, 118, 184, min(min(cityFontSize, weatherDetailFontSize), (uint16_t)20), cityColor);
 
-  int rowY = 234;
-  display->fillRoundRect(18, rowY, display->width() - 36, 68, 7, COLOR_PANEL);
-  drawTextCentered("MINIMA", 94, rowY + 17, 1, COLOR_MUTED);
-  drawTextCentered("MAXIMA", 240, rowY + 17, 1, COLOR_MUTED);
-  drawTextCentered("CHUVA", 386, rowY + 17, 1, COLOR_MUTED);
-  drawTextCentered(String(weather.minimum, 0) + " C", 94, rowY + 46, 2, COLOR_WHITE);
-  drawTextCentered(String(weather.maximum, 0) + " C", 240, rowY + 46, 2, COLOR_WHITE);
+  int rowY = 276;
+  display->fillRoundRect(12, rowY, display->width() - 24, 82, 7, COLOR_PANEL);
+  drawTextCentered("MINIMA", 64, rowY + 21, 1, weatherColor);
+  drawTextCentered("MAXIMA", 160, rowY + 21, 1, weatherColor);
+  drawTextCentered("CHUVA", 256, rowY + 21, 1, weatherColor);
+  drawTextCentered(isnan(weather.minimum) ? "--" : String(weather.minimum, 0) + " C", 64, rowY + 55, weatherDetailFontSize, weatherColor);
+  drawTextCentered(isnan(weather.maximum) ? "--" : String(weather.maximum, 0) + " C", 160, rowY + 55, weatherDetailFontSize, weatherColor);
   String rain = weather.rainProbability >= 0 ? String(weather.rainProbability) + "%" : "--";
-  drawTextCentered(rain, 386, rowY + 46, 2, COLOR_WHITE);
+  drawTextCentered(rain, 256, rowY + 55, weatherDetailFontSize, weatherColor);
 }
 
 void drawWifiPage() {
   drawDetailHeader("WI-FI");
-  drawTextAt("REDE CONECTADA", 24, 83, 1, COLOR_MUTED);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "Desconectado", 24, 105, 3, COLOR_WHITE);
-  drawTextAt("ENDERECO IP", 24, 167, 1, COLOR_MUTED);
-  drawTextAt("SINAL", 268, 167, 1, COLOR_MUTED);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "--", 24, 188, 2, COLOR_WHITE);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? String(WiFi.RSSI()) + " dBm" : "--", 268, 188, 2, COLOR_WHITE);
-  drawTextAt("GATEWAY", 24, 239, 1, COLOR_MUTED);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.gatewayIP().toString() : "--", 24, 260, 2, COLOR_WHITE);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? "CONECTADO" : "TENTANDO RECONECTAR", 268, 260, 1, accentColor);
+  const uint16_t labelColor = networkColor;
+  const uint16_t valueColor = networkColor;
+  drawTextAt("REDE CONECTADA", 18, 82, 1, labelColor);
+  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "Desconectado", 18, 105, networkFontSize, valueColor);
+  drawTextAt("ENDERECO IP", 18, 164, 1, labelColor);
+  drawTextAt("SINAL", 174, 164, 1, labelColor);
+  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "--", 18, 186, networkFontSize, valueColor);
+  drawTextAt(WiFi.status() == WL_CONNECTED ? String(WiFi.RSSI()) + " dBm" : "--", 174, 186, networkFontSize, valueColor);
+  drawTextAt("GATEWAY", 18, 238, 1, labelColor);
+  drawTextAt("ESTADO", 174, 238, 1, labelColor);
+  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.gatewayIP().toString() : "--", 18, 260, networkFontSize, valueColor);
+  drawTextAt(WiFi.status() == WL_CONNECTED ? "CONECTADO" : "RECONECTANDO", 174, 260, min(networkFontSize, (uint16_t)18), networkColor);
 }
 
 void drawInfoPage() {
   drawDetailHeader("SOBRE O RELOGIO");
-  drawTextAt("VERSAO", 22, 72, 1, COLOR_MUTED);
-  drawTextAt(FIRMWARE_VERSION, 22, 91, 2, COLOR_WHITE);
-  drawTextAt("CRIADOR", 22, 124, 1, COLOR_MUTED);
-  drawAccentedLine("JOAO FELIX", 22, 143, 2, 2, -1, -1, -1, COLOR_WHITE);
-  drawTextAt(String("UPLOAD: ") + firmwareUploadDate, 22, 177, 1, COLOR_MUTED);
-  drawTextAt(bleClientConnected ? "BLUETOOTH CONECTADO" : "BLUETOOTH DISPONIVEL", 22, 197, 1, accentColor);
-  drawTextAt("AGRADECIMENTO", 22, 222, 1, COLOR_MUTED);
-  drawAccentedLine("Agradeco a minha familia pelo", 22, 242, 1, -1, 9, 20, 6, COLOR_WHITE);
-  drawTextAt("apoio e aos meus amigos pelo", 22, 255, 1, COLOR_WHITE);
-  drawTextAt("conhecimento compartilhado", 22, 268, 1, COLOR_WHITE);
+  drawTextAt("VERSAO", 22, 72, 1, infoColor);
+  drawTextAt(FIRMWARE_VERSION, 22, 91, 2, infoColor);
+  drawTextAt("CRIADOR", 22, 124, 1, infoColor);
+  drawAccentedLine("JOAO FELIX", 22, 143, 2, 2, -1, -1, -1, infoColor);
+  drawTextAt(String("UPLOAD: ") + firmwareUploadDate, 22, 177, 1, infoColor);
+  drawTextAt(bleClientConnected ? "BLUETOOTH CONECTADO" : "BLUETOOTH DISPONIVEL", 22, 197, 1, infoColor);
+  drawTextAt("AGRADECIMENTO", 22, 222, 1, infoColor);
+  drawAccentedLine("Agradeco a minha familia pelo", 22, 242, 1, -1, 9, 20, 6, infoColor);
+  drawTextAt("apoio e aos meus amigos pelo", 22, 255, 1, infoColor);
+  drawTextAt("conhecimento compartilhado", 22, 268, 1, infoColor);
   drawConfigQRCode();
 }
 
@@ -718,8 +1176,10 @@ bool readTouch(int& x, int& y) {
   if (response[1] == 0 || response[1] > 4) return false;
   int rawX = ((response[2] & 0x0F) << 8) | response[3];
   int rawY = ((response[4] & 0x0F) << 8) | response[5];
-  x = DISPLAY_HEIGHT - 1 - rawY;
-  y = rawX;
+  // O display está em rotation(1): raw X/Y são trocados e o eixo X bruto
+  // precisa ser invertido para coincidir com as coordenadas da tela.
+  x = constrain(rawY, 0, display->width() - 1);
+  y = constrain(DISPLAY_WIDTH - 1 - rawX, 0, display->height() - 1);
   return x >= 0 && x < display->width() && y >= 0 && y < display->height();
 }
 
@@ -750,8 +1210,8 @@ void handleTouch() {
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
       if (touchStartX < 82 && touchStartY >= display->height() - 70) activePage = 1;
-      else if (touchStartX >= 220 && touchStartX < 290 && touchStartY >= display->height() - 70) activePage = 3;
-      else if (touchStartX >= 290 && touchStartY >= 238) activePage = 2;
+      else if (touchStartX >= display->width() - 80 && touchStartX < display->width() - 16 && touchStartY >= 16 && touchStartY < 84) activePage = 3;
+      else if (touchStartX >= 180 && touchStartY >= display->height() - 70) activePage = 2;
     } else if (touchStartX < 64 && touchStartY < 58) {
       activePage = 0;
     }
@@ -780,6 +1240,17 @@ void setup() {
   if (WiFi.status() == WL_CONNECTED) {
     syncClock();
     updateWeather();
+  }
+  fontRenderer.setUseRenderTask(false);
+  fontRenderer.setDrawer(*display);
+  FT_Error fontError = fontFamily == 0
+    ? fontRenderer.loadFont(ArialRegularTTF, ArialRegularTTFSize)
+    : fontRenderer.loadFont(NotoSans_Bold, sizeof(NotoSans_Bold));
+  if (fontError != 0) {
+    Serial.printf("Falha ao carregar a fonte Arial via OpenFontRender: 0x%02X\n", fontError);
+  } else {
+    fontRendererReady = true;
+    Serial.println("Fonte Arial anti-aliased carregada via OpenFontRender.");
   }
   drawPage();
 }

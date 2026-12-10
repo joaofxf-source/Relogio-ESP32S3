@@ -153,7 +153,7 @@
     .home-screen.hidden { display: none; }
     .home-screen::after { content: ""; position: absolute; top: 77%; left: 5%; width: 90%; height: 1px; background: #19414e; }
     .home-time {
-      position: absolute; left: 4%; top: 20%; width: 92%; color: var(--white);
+      position: absolute; left: 4%; top: 20%; width: 92%; color: var(--mint);
       font: 700 clamp(72px, 28cqw, 138px)/.95 "Courier New", monospace; text-align: center;
     }
     .clock-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -163,7 +163,7 @@
       position: absolute; top: 64%; left: 4%; width: 92%; color: var(--mint);
       font-size: 20px; letter-spacing: 1px; text-align: center; white-space: nowrap;
     }
-    .home-foot { position: absolute; left: 18%; bottom: 9%; color: #87b6c1; font-size: 9px; letter-spacing: 1px; }
+    .home-foot { position: absolute; left: 16%; bottom: 5%; width: 43%; color: #87b6c1; font-size: 10px; letter-spacing: .5px; text-align: center; }
     .wifi-open, .info-open, .weather-open, .back-button {
       border: 0; color: inherit; cursor: pointer; font: inherit;
     }
@@ -173,9 +173,9 @@
     }
     .wifi-open svg { width: 24px; height: 24px; }
     .info-open {
-      position: absolute; left: 52%; bottom: 4%; z-index: 1; display: grid; place-items: center;
+      position: absolute; top: 3%; right: 4%; z-index: 1; display: grid; place-items: center;
       width: 40px; height: 40px; padding: 8px; border: 1px solid var(--mint); border-radius: 50%;
-      background: var(--screen-panel); color: var(--mint); transform: translateX(-50%);
+      background: var(--screen-panel); color: var(--mint);
     }
     .info-open svg { width: 22px; height: 22px; }
     .weather-open {
@@ -185,7 +185,7 @@
     }
     .weather-open:hover { background: rgba(0,166,200,.08); }
     .weather-open .weather-symbol { width: 32px; height: 32px; }
-    .home-temperature { font: 400 34px/.95 "Courier New", monospace; }
+    .home-temperature { font: 400 20px/.95 "Courier New", monospace; }
     .weather-open small { color: #a7b9b2; font-size: 9px; letter-spacing: 1.4px; }
     .detail-view {
       position: absolute; inset: 0; height: 100%; padding: 15px 20px; background: var(--screen);
@@ -211,9 +211,9 @@
     @media (max-width: 420px) {
       .stage { padding: 18px 10px; }
       .device { padding: 8px; border-radius: 12px; }
-      .home-time { font-size: clamp(72px, 28cqw, 92px); }
-      .home-date { font-size: 16px; }
-      .home-temperature { font-size: 26px; }
+      .home-time { font-size: clamp(80px, 28cqw, 120px); }
+      .home-date { font-size: 26px; }
+      .home-temperature { font-size: 20px; }
       .weather-open { width: 30%; gap: 4px; }
       .weather-open .weather-symbol { width: 24px; height: 24px; }
       .wifi-open { width: 34px; height: 34px; }
@@ -258,7 +258,7 @@
               <div class="home-foot">SÃO PAULO &nbsp;·&nbsp; NTP</div>
               <button class="weather-open" id="weather-open" aria-label="Detalhes do clima" title="Clima">
                 <svg class="weather-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="39" cy="23" r="13" fill="currentColor"/><path d="M17 48h29a9 9 0 0 0 0-18 15 15 0 0 0-28-3 10.5 10.5 0 0 0-1 21Z" fill="#b4cbc2" stroke="#10201f" stroke-width="3" stroke-linejoin="round"/></svg>
-                <span class="home-temperature">24°</span><small>CLIMA</small>
+                <span class="home-temperature">24°</span>
               </button>
               <button class="info-open" id="info-open" aria-label="Informações sobre o relógio" title="Sobre">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
@@ -275,7 +275,7 @@
               </div>
             </section>
             <section class="view detail-view weather-view" id="view-weather" aria-label="Detalhes do clima">
-              <div class="detail-heading"><button class="back-button" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none"><path d="M15 18 9 12l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>CLIMA DE HOJE</span></div>
+              <div class="detail-heading"><button class="back-button" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none"><path d="M15 18 9 12l6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>PREVISAO DE HOJE</span></div>
               <div class="weather-detail-main">
                 <svg class="weather-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="39" cy="23" r="13" fill="currentColor"/><path d="M17 48h29a9 9 0 0 0 0-18 15 15 0 0 0-28-3 10.5 10.5 0 0 0-1 21Z" fill="#b4cbc2" stroke="#10201f" stroke-width="3" stroke-linejoin="round"/></svg>
                 <div><div class="temperature">24°</div><div class="weather-caption">Parcialmente nublado</div></div>

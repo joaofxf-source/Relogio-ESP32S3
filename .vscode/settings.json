@@ -1,0 +1,5 @@
+{
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "python.terminal.useEnvFile": true,
+    "cmake.sourceDirectory": "C:/Users/joao.filho/Documents/RelogioESP32_VS/libraries/OpenFontRender"
+}

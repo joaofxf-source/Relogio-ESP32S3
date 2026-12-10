@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **6.3**.
+Versão atual do firmware: **6.4**.
 
 ## Bibliotecas
 
@@ -55,7 +55,7 @@ Sem conexão, a hora continua avançando localmente; dados externos indisponíve
 
 A data de upload exibida na tela é gravada no primeiro boot com horário NTP após cada firmware novo. Ela é persistida em NVS.
 
-O calendário inclui uma prévia interativa com cores e tamanhos configuráveis. A aba Alarme permite programar até cinco horários diários. Em cada horário a tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. A tela do calendário indica os eventos do mês e o lembrete do dia.
+O calendário inclui uma prévia interativa com cores e tamanhos configuráveis. A aba Alarme permite programar até cinco horários e descrições diárias; a descrição configurada aparece no visor quando o alarme toca. A tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. A tela do calendário indica os eventos do mês e o lembrete do dia.
 
 ## Ícones
 

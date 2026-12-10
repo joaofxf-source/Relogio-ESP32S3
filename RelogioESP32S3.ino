@@ -84,7 +84,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "6.3";
+const char* FIRMWARE_VERSION = "6.4";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/9e0293670388b35daa0dff00bc2ab4285f30f33d/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -129,6 +129,13 @@ const char* BLE_CAL_MONTH_COLOR_UUID = "a11b0027-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CAL_WEEK_COLOR_UUID = "a11b0028-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CAL_DAY_COLOR_UUID = "a11b0029-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CAL_EVENT_COLOR_UUID = "a11b002a-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_ALARM_LABEL_UUIDS[] = {
+  "a11b002b-6f7a-4f4a-a534-4e8d1c6a9c01",
+  "a11b002c-6f7a-4f4a-a534-4e8d1c6a9c01",
+  "a11b002d-6f7a-4f4a-a534-4e8d1c6a9c01",
+  "a11b002e-6f7a-4f4a-a534-4e8d1c6a9c01",
+  "a11b002f-6f7a-4f4a-a534-4e8d1c6a9c01"
+};
 static const char NTFY_ROOT_CA[] PROGMEM = R"CERT(-----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
 TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
@@ -193,6 +200,7 @@ BLECharacteristic* bleNtfyEnabled = nullptr;
 BLECharacteristic* bleNtfyTest = nullptr;
 BLECharacteristic* blePushSchedule = nullptr;
 BLECharacteristic* bleAlarmSchedule = nullptr;
+BLECharacteristic* bleAlarmLabels[5] = {};
 BLECharacteristic* bleCalendarMonthFont = nullptr;
 BLECharacteristic* bleCalendarWeekFont = nullptr;
 BLECharacteristic* bleCalendarDayFont = nullptr;
@@ -242,6 +250,11 @@ enum BLESetting : uint8_t {
   BLE_SETTING_NTFY_TEST,
   BLE_SETTING_PUSH_SCHEDULE,
   BLE_SETTING_ALARM_SCHEDULE,
+  BLE_SETTING_ALARM_LABEL_1,
+  BLE_SETTING_ALARM_LABEL_2,
+  BLE_SETTING_ALARM_LABEL_3,
+  BLE_SETTING_ALARM_LABEL_4,
+  BLE_SETTING_ALARM_LABEL_5,
   BLE_SETTING_CAL_MONTH_FONT,
   BLE_SETTING_CAL_WEEK_FONT,
   BLE_SETTING_CAL_DAY_FONT,
@@ -286,6 +299,11 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_NTFY_TEST_UUID) message.setting = BLE_SETTING_NTFY_TEST;
     else if (uuid == BLE_PUSH_SCHEDULE_UUID) message.setting = BLE_SETTING_PUSH_SCHEDULE;
     else if (uuid == BLE_ALARM_SCHEDULE_UUID) message.setting = BLE_SETTING_ALARM_SCHEDULE;
+    else if (uuid == BLE_ALARM_LABEL_UUIDS[0]) message.setting = BLE_SETTING_ALARM_LABEL_1;
+    else if (uuid == BLE_ALARM_LABEL_UUIDS[1]) message.setting = BLE_SETTING_ALARM_LABEL_2;
+    else if (uuid == BLE_ALARM_LABEL_UUIDS[2]) message.setting = BLE_SETTING_ALARM_LABEL_3;
+    else if (uuid == BLE_ALARM_LABEL_UUIDS[3]) message.setting = BLE_SETTING_ALARM_LABEL_4;
+    else if (uuid == BLE_ALARM_LABEL_UUIDS[4]) message.setting = BLE_SETTING_ALARM_LABEL_5;
     else if (uuid == BLE_CAL_MONTH_FONT_UUID) message.setting = BLE_SETTING_CAL_MONTH_FONT;
     else if (uuid == BLE_CAL_WEEK_FONT_UUID) message.setting = BLE_SETTING_CAL_WEEK_FONT;
     else if (uuid == BLE_CAL_DAY_FONT_UUID) message.setting = BLE_SETTING_CAL_DAY_FONT;
@@ -296,7 +314,11 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else return;
 
     String value = characteristic->getValue();
-    if ((value.isEmpty() && uuid != BLE_ALARM_SCHEDULE_UUID && uuid != BLE_PUSH_SCHEDULE_UUID) || value.length() >= sizeof(message.value)) return;
+    bool alarmLabelCharacteristic = false;
+    for (const char* labelUuid : BLE_ALARM_LABEL_UUIDS) {
+      if (uuid == labelUuid) { alarmLabelCharacteristic = true; break; }
+    }
+    if ((value.isEmpty() && uuid != BLE_ALARM_SCHEDULE_UUID && uuid != BLE_PUSH_SCHEDULE_UUID && !alarmLabelCharacteristic) || value.length() >= sizeof(message.value)) return;
     value.toCharArray(message.value, sizeof(message.value));
     if (bleSettingsQueue) xQueueSend(bleSettingsQueue, &message, 0);
   }
@@ -356,6 +378,8 @@ bool ntfyTestRequested = false;
 bool alarmActive = false;
 bool alarmInvertPhase = false;
 String alarmScheduleTimes;
+String alarmDescriptions[5];
+String activeAlarmDescription;
 String lastAlarmMarker;
 unsigned long lastAlarmBlinkMs = 0;
 String ntfyTopic;
@@ -867,6 +891,10 @@ void loadDeviceSettings() {
   pushNotificationTimes = settingsPreferences.getString("pushTimes", "08:00");
   alarmScheduleTimes = settingsPreferences.getString("alarmTimes", "");
   lastAlarmMarker = settingsPreferences.getString("alarmMark", "");
+  for (uint8_t i = 0; i < 5; i++) {
+    String key = "alarmDesc" + String(i + 1);
+    alarmDescriptions[i] = settingsPreferences.getString(key.c_str(), "");
+  }
   calendarMonthFontSize = constrain(settingsPreferences.getUChar("calMonthSize", 21), 14, 32);
   calendarWeekdayFontSize = constrain(settingsPreferences.getUChar("calWeekSize", 13), 10, 20);
   calendarDayFontSize = constrain(settingsPreferences.getUChar("calDaySize", 16), 12, 28);
@@ -920,6 +948,10 @@ void saveDeviceSettings() {
   settingsPreferences.putString("pushTimes", pushNotificationTimes);
   settingsPreferences.putString("alarmTimes", alarmScheduleTimes);
   settingsPreferences.putString("alarmMark", lastAlarmMarker);
+  for (uint8_t i = 0; i < 5; i++) {
+    String key = "alarmDesc" + String(i + 1);
+    settingsPreferences.putString(key.c_str(), alarmDescriptions[i]);
+  }
   settingsPreferences.putUChar("calMonthSize", calendarMonthFontSize);
   settingsPreferences.putUChar("calWeekSize", calendarWeekdayFontSize);
   settingsPreferences.putUChar("calDaySize", calendarDayFontSize);
@@ -1016,23 +1048,32 @@ void processConfiguredAlarm() {
   String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
   int currentMinute = now.tm_hour * 60 + now.tm_min;
   int start = 0;
+  uint8_t alarmIndex = 0;
+  int latestDueIndex = -1;
   String latestDueTime;
   while (start < alarmScheduleTimes.length()) {
     int end = alarmScheduleTimes.indexOf(',', start);
     if (end < 0) end = alarmScheduleTimes.length();
     String scheduled = alarmScheduleTimes.substring(start, end);
     int scheduledMinute = scheduled.substring(0, 2).toInt() * 60 + scheduled.substring(3, 5).toInt();
-    if (currentMinute >= scheduledMinute) latestDueTime = scheduled;
+    if (currentMinute >= scheduledMinute) {
+      latestDueTime = scheduled;
+      latestDueIndex = alarmIndex;
+    }
     start = end + 1;
+    alarmIndex++;
   }
   if (latestDueTime.isEmpty()) return;
   String marker = today + "|" + latestDueTime;
   if (marker == lastAlarmMarker) return;
   lastAlarmMarker = marker;
+  activeAlarmDescription = latestDueIndex >= 0 && latestDueIndex < 5 ? alarmDescriptions[latestDueIndex] : "";
+  if (activeAlarmDescription.isEmpty()) activeAlarmDescription = "Alarme";
   alarmActive = true;
   alarmInvertPhase = false;
   lastAlarmBlinkMs = millis();
   saveDeviceSettings();
+  drawPage();
   Serial.printf("Alarme visual iniciado para %s. Toque na tela para dispensar.\n", latestDueTime.c_str());
 }
 
@@ -1092,7 +1133,7 @@ void startBLEConfiguration() {
 
   BLEServer* server = BLEDevice::createServer();
   server->setCallbacks(new ClockBLEServerCallbacks());
-  BLEService* service = server->createService(BLEUUID(String(BLE_SERVICE_UUID)), 64);
+  BLEService* service = server->createService(BLEUUID(String(BLE_SERVICE_UUID)), 128);
   static SettingsCharacteristicCallbacks callbacks;
 
   bleClockFont = service->createCharacteristic(BLEUUID(String(BLE_CLOCK_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
@@ -1129,6 +1170,11 @@ void startBLEConfiguration() {
   bleNtfyTest = service->createCharacteristic(BLEUUID(String(BLE_NTFY_TEST_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   blePushSchedule = service->createCharacteristic(BLEUUID(String(BLE_PUSH_SCHEDULE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleAlarmSchedule = service->createCharacteristic(BLEUUID(String(BLE_ALARM_SCHEDULE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  for (uint8_t i = 0; i < 5; i++) {
+    bleAlarmLabels[i] = service->createCharacteristic(BLEUUID(String(BLE_ALARM_LABEL_UUIDS[i])), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+    bleAlarmLabels[i]->setValue(alarmDescriptions[i]);
+    bleAlarmLabels[i]->setCallbacks(&callbacks);
+  }
   bleCalendarMonthFont = service->createCharacteristic(BLEUUID(String(BLE_CAL_MONTH_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarWeekFont = service->createCharacteristic(BLEUUID(String(BLE_CAL_WEEK_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarDayFont = service->createCharacteristic(BLEUUID(String(BLE_CAL_DAY_FONT_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
@@ -1368,6 +1414,19 @@ void applyBLESettings() {
           changed = true;
         }
         break;
+      case BLE_SETTING_ALARM_LABEL_1:
+      case BLE_SETTING_ALARM_LABEL_2:
+      case BLE_SETTING_ALARM_LABEL_3:
+      case BLE_SETTING_ALARM_LABEL_4:
+      case BLE_SETTING_ALARM_LABEL_5: {
+        uint8_t index = message.setting - BLE_SETTING_ALARM_LABEL_1;
+        if (index < 5 && value.length() <= 64) {
+          alarmDescriptions[index] = value == "-" ? "" : value;
+          if (bleAlarmLabels[index]) bleAlarmLabels[index]->setValue(alarmDescriptions[index]);
+          changed = true;
+        }
+        break;
+      }
       case BLE_SETTING_CAL_MONTH_FONT:
         calendarMonthFontSize = constrain(value.toInt(), 14, 32);
         changed = true;
@@ -2094,6 +2153,18 @@ void drawNotificationsPage() {
   drawTextCentered("HORARIOS: " + times, display->width() / 2, 294, 12, pushNotificationsEnabled ? weatherColor : COLOR_MUTED);
 }
 
+void drawAlarmDescriptionOverlay() {
+  if (!alarmActive) return;
+  const int boxX = 24;
+  const int boxY = 132;
+  const int boxWidth = display->width() - 48;
+  const int boxHeight = 72;
+  display->fillRoundRect(boxX, boxY, boxWidth, boxHeight, 12, COLOR_BG);
+  display->drawRoundRect(boxX, boxY, boxWidth, boxHeight, 12, infoColor);
+  uint16_t textSize = activeAlarmDescription.length() > 28 ? 16 : 20;
+  drawTextCentered(activeAlarmDescription, display->width() / 2, boxY + boxHeight / 2, textSize, clockColor);
+}
+
 void drawPage() {
   display->fillScreen(COLOR_BG);
   if (activePage == 0) drawHomeScreen();
@@ -2102,6 +2173,7 @@ void drawPage() {
   if (activePage == 3) drawInfoPage();
   if (activePage == 4) drawCalendarPage();
   if (activePage == 5) drawNotificationsPage();
+  drawAlarmDescriptionOverlay();
   display->flush();
 }
 

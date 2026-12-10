@@ -120,6 +120,7 @@
     .calendar-preview-day.selected { outline:2px solid var(--event-color,#64d9b4); }
     .alarm-preview { max-width:480px; margin:0 auto 18px; padding:24px; border-radius:16px; text-align:center; background:#101820; color:#fff; animation:alarm-blink 1s steps(1,end) infinite; }
     .alarm-preview-face { width:110px; height:110px; display:grid; place-items:center; margin:0 auto 14px; border:4px solid currentColor; border-radius:50%; font-size:24px; font-weight:700; }
+    .alarm-setting-row { display:grid; grid-template-columns:minmax(105px,.7fr) minmax(0,1.3fr); gap:10px; }
     @keyframes alarm-blink { 50% { background:#fff; color:#101820; } }
     .wifi-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
     .wifi-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #f8fbfc; font-size: 13px; font-weight: 700; }
@@ -372,17 +373,15 @@
       <h2 id="alarm-heading">Alarmes visuais</h2>
       <div class="alarm-preview" role="img" aria-label="Prévia do visor piscando com inversão de cores">
         <div class="alarm-preview-face">08:30</div>
-        <strong>ALARME ATIVO</strong>
+        <strong id="alarm-preview-description">Tirar a pizza do forno</strong>
         <p>Toque em qualquer ponto do visor para dispensar. Esse primeiro toque não abrirá nenhum menu.</p>
       </div>
       <p class="hint">No horário programado, o visor alterna entre as cores normais e suas cores negativas. O alarme é visual; não há som.</p>
-      <div class="push-times-grid">
-        <div class="field"><label for="alarm-time-1">Alarme diário 1</label><input id="alarm-time-1" type="time"></div>
-        <div class="field"><label for="alarm-time-2">Alarme diário 2</label><input id="alarm-time-2" type="time"></div>
-        <div class="field"><label for="alarm-time-3">Alarme diário 3</label><input id="alarm-time-3" type="time"></div>
-        <div class="field"><label for="alarm-time-4">Alarme diário 4</label><input id="alarm-time-4" type="time"></div>
-        <div class="field"><label for="alarm-time-5">Alarme diário 5</label><input id="alarm-time-5" type="time"></div>
-      </div>
+      <div class="alarm-setting-row"><div class="field"><label for="alarm-time-1">Horário 1</label><input id="alarm-time-1" type="time"></div><div class="field"><label for="alarm-label-1">Descrição 1</label><input id="alarm-label-1" type="text" maxlength="32" placeholder="Ex.: Tirar a pizza do forno"></div></div>
+      <div class="alarm-setting-row"><div class="field"><label for="alarm-time-2">Horário 2</label><input id="alarm-time-2" type="time"></div><div class="field"><label for="alarm-label-2">Descrição 2</label><input id="alarm-label-2" type="text" maxlength="32" placeholder="Ex.: Remédio da Clara"></div></div>
+      <div class="alarm-setting-row"><div class="field"><label for="alarm-time-3">Horário 3</label><input id="alarm-time-3" type="time"></div><div class="field"><label for="alarm-label-3">Descrição 3</label><input id="alarm-label-3" type="text" maxlength="32" placeholder="Ex.: Reunião"></div></div>
+      <div class="alarm-setting-row"><div class="field"><label for="alarm-time-4">Horário 4</label><input id="alarm-time-4" type="time"></div><div class="field"><label for="alarm-label-4">Descrição 4</label><input id="alarm-label-4" type="text" maxlength="32" placeholder="Nomeie este alarme"></div></div>
+      <div class="alarm-setting-row"><div class="field"><label for="alarm-time-5">Horário 5</label><input id="alarm-time-5" type="time"></div><div class="field"><label for="alarm-label-5">Descrição 5</label><input id="alarm-label-5" type="text" maxlength="32" placeholder="Nomeie este alarme"></div></div>
       <p class="hint">Os horários são diários e usam a hora local do relógio. Toque em “Salvar no relógio” para aplicar.</p>
     </section>
 
@@ -424,6 +423,11 @@
       pushEnabled: "a11b001f-6f7a-4f4a-a534-4e8d1c6a9c01",
       pushSchedule: "a11b0022-6f7a-4f4a-a534-4e8d1c6a9c01",
       alarmSchedule: "a11b0023-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmLabel1: "a11b002b-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmLabel2: "a11b002c-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmLabel3: "a11b002d-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmLabel4: "a11b002e-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmLabel5: "a11b002f-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarMonthFont: "a11b0024-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarWeekFont: "a11b0025-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarDayFont: "a11b0026-6f7a-4f4a-a534-4e8d1c6a9c01",
@@ -445,6 +449,19 @@
     let locationMode = "0";
     const pendingWifiNetworks = [];
     let calendarEvents = [];
+    function updateAlarmPreview() {
+      const alarmIndex = [...Array(5).keys()].find(index => document.querySelector(`#alarm-time-${index + 1}`).value || document.querySelector(`#alarm-label-${index + 1}`).value.trim());
+      const index = alarmIndex === undefined ? 1 : alarmIndex + 1;
+      const label = document.querySelector(`#alarm-label-${index}`).value.trim();
+      const time = document.querySelector(`#alarm-time-${index}`).value;
+      document.querySelector("#alarm-preview-description").textContent = label || "Tirar a pizza do forno";
+      document.querySelector(".alarm-preview-face").textContent = time || "08:30";
+    }
+    for (let i = 1; i <= 5; i++) {
+      document.querySelector(`#alarm-time-${i}`).addEventListener("input", updateAlarmPreview);
+      document.querySelector(`#alarm-label-${i}`).addEventListener("input", updateAlarmPreview);
+    }
+    updateAlarmPreview();
     let previewCalendarDate = new Date();
     function renderCalendarPreview() {
       const grid = document.querySelector("#calendar-preview-grid");
@@ -761,7 +778,11 @@
       for (let i = 0; i < 4; i++) {
         document.querySelector(`#push-time-${i + 1}`).value = pushTimes[i] || "";
       }
-      for (let i = 0; i < 5; i++) document.querySelector(`#alarm-time-${i + 1}`).value = alarmTimes[i] || "";
+      for (let i = 0; i < 5; i++) {
+        document.querySelector(`#alarm-time-${i + 1}`).value = alarmTimes[i] || "";
+        document.querySelector(`#alarm-label-${i + 1}`).value = values[`alarmLabel${i + 1}`] || "";
+      }
+      updateAlarmPreview();
       for (const [id, key] of [["calendar-month-font", "calendarMonthFont"], ["calendar-week-font", "calendarWeekFont"], ["calendar-day-font", "calendarDayFont"]]) document.querySelector(`#${id}`).value = values[key];
       for (const [id, key] of [["calendar-month-color", "calendarMonthColor"], ["calendar-week-color", "calendarWeekColor"], ["calendar-day-color", "calendarDayColor"], ["calendar-event-color", "calendarEventColor"]]) if (/^#[0-9a-f]{6}$/i.test(values[key])) document.querySelector(`#${id}`).value = values[key];
       renderCalendarPreview();
@@ -808,7 +829,14 @@
       const ntfyTopic = document.querySelector("#ntfy-topic").value.trim();
       const collectTimes = prefix => [...document.querySelectorAll(`[id^="${prefix}-time-"]`)].map(input => input.value).filter(Boolean).sort();
       const pushTimes = [...new Set(collectTimes("push"))];
-      const alarmTimes = [...new Set(collectTimes("alarm"))];
+      const alarmEntries = [...Array(5).keys()].map(index => ({
+        time: document.querySelector(`#alarm-time-${index + 1}`).value,
+        label: document.querySelector(`#alarm-label-${index + 1}`).value.trim()
+      })).filter(entry => entry.time).sort((a, b) => a.time.localeCompare(b.time));
+      if (alarmEntries.some((entry, index) => index > 0 && alarmEntries[index - 1].time === entry.time)) throw new Error("Cada alarme precisa ter um horário diferente.");
+      if (alarmEntries.some(entry => encoder.encode(entry.label).length > 64)) throw new Error("Cada descrição do alarme deve ter no máximo 64 bytes.");
+      const alarmTimes = alarmEntries.map(entry => entry.time);
+      const alarmLabelSettings = Object.fromEntries([...Array(5).keys()].map(index => [`alarmLabel${index + 1}`, alarmEntries[index]?.label || "-"]));
       if (document.querySelector("#push-enabled").checked && !pushTimes.length) throw new Error("Defina pelo menos um horário para as notificações push.");
       if (!city) throw new Error("Digite o nome da cidade que será exibida.");
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(ntfyTopic)) throw new Error("O tópico deve ter de 8 a 64 caracteres: letras, números, hífen ou sublinhado.");
@@ -845,6 +873,7 @@
         pushEnabled: document.querySelector("#push-enabled").checked ? "1" : "0",
         pushSchedule: pushTimes.join(","),
         alarmSchedule: alarmTimes.join(","),
+        ...alarmLabelSettings,
         calendarMonthFont: document.querySelector("#calendar-month-font").value,
         calendarWeekFont: document.querySelector("#calendar-week-font").value,
         calendarDayFont: document.querySelector("#calendar-day-font").value,

@@ -84,7 +84,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "6.0";
+const char* FIRMWARE_VERSION = "6.1";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/cf928f3a6f5e6a5ec6b75e8ca4e86a7cd1c57869/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -1836,9 +1836,9 @@ void drawHomeScreen() {
   } else {
     drawTextAt("-- C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
-  drawCalendarIcon(166, footerY, infoColor);
-  drawNotificationIcon(208, footerY, infoColor);
-  drawAlarmIcon(260, footerY, infoColor);
+  drawCalendarIcon(160, footerY, infoColor);
+  drawNotificationIcon(228, footerY, infoColor);
+  drawAlarmIcon(296, footerY, infoColor);
   drawWifiIcon(display->width() - 132, display->height() - 73);
   drawInfoIcon(display->width() - 48, footerY);
 }
@@ -1997,7 +1997,7 @@ void drawCalendarTextCentered(const String& text, int x, int y, uint8_t pixelSiz
 void drawCalendarPage() {
   drawDetailHeader("CALENDARIO");
   static const char* monthNames[] = {"JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"};
-  static const char* weekdayNames[] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};
+  static const char* weekdayNames[] = {"D", "S", "T", "Q", "Q", "S", "S"};
   drawCalendarTextCentered(String(monthNames[calendarViewMonth]) + " " + String(calendarViewYear), 244, 75, calendarMonthFontSize, calendarMonthColor);
   const int previousX = display->width() - 112;
   const int nextX = display->width() - 48;
@@ -2150,12 +2150,12 @@ void handleTouch() {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
         if (touchStartX < 128) activePage = 2;
-        else if (touchStartX >= 136 && touchStartX < 185) {
+        else if (touchStartX >= 128 && touchStartX < 194) {
           beginCalendarAtToday();
           activePage = 4;
-        } else if (touchStartX >= 185 && touchStartX < 232) {
+        } else if (touchStartX >= 194 && touchStartX < 262) {
           activePage = 5;
-        } else if (touchStartX >= display->width() - 146 && touchStartX < display->width() - 82) activePage = 1;
+        } else if (touchStartX >= display->width() - 150 && touchStartX < display->width() - 80) activePage = 1;
         else if (touchStartX >= display->width() - 80) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
         beginCalendarAtToday();

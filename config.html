@@ -103,8 +103,8 @@
     .status[data-state="error"] { color: var(--danger); }
     .status[data-state="success"] { color: var(--green); }
     .compat { margin-top: 18px; padding: 13px 15px; border: 1px solid #c8e7eb; border-radius: 13px; background: #e9f8fa; color: #365b64; font-size: 12px; line-height: 1.5; }
-    .tab-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; padding: 5px; border: 1px solid var(--line); border-radius: 15px; background: #eaf2f5; }
-    .tab-button { min-height: 42px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font: 700 13px inherit; cursor: pointer; }
+    .tab-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; padding: 5px; border: 1px solid var(--line); border-radius: 15px; background: #eaf2f5; }
+    .tab-button { min-height: 42px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-family: inherit; font-size: clamp(9px, 2.8vw, 13px); font-weight: 700; cursor: pointer; }
     .tab-button[aria-selected="true"] { background: white; color: var(--deep); box-shadow: 0 3px 10px rgba(19,55,74,.10); }
     .tab-hidden { display: none !important; }
     .wifi-entry-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -118,6 +118,9 @@
     .calendar-preview-day { aspect-ratio:1; position:relative; display:grid; place-items:center; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; }
     .calendar-preview-day.has-event::after { content:""; position:absolute; bottom:3px; width:4px; height:4px; border-radius:50%; background:var(--event-color,#64d9b4); }
     .calendar-preview-day.selected { outline:2px solid var(--event-color,#64d9b4); }
+    .alarm-preview { max-width:480px; margin:0 auto 18px; padding:24px; border-radius:16px; text-align:center; background:#101820; color:#fff; animation:alarm-blink 1s steps(1,end) infinite; }
+    .alarm-preview-face { width:110px; height:110px; display:grid; place-items:center; margin:0 auto 14px; border:4px solid currentColor; border-radius:50%; font-size:24px; font-weight:700; }
+    @keyframes alarm-blink { 50% { background:#fff; color:#101820; } }
     .wifi-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
     .wifi-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #f8fbfc; font-size: 13px; font-weight: 700; }
     .wifi-list button { min-height: 32px; padding: 0 10px; border: 1px solid #e6c3bd; border-radius: 8px; background: white; color: var(--danger); font-weight: 700; }
@@ -160,6 +163,7 @@
       <button class="tab-button" type="button" role="tab" data-settings-tab-button="climate" aria-selected="false">Clima</button>
       <button class="tab-button" type="button" role="tab" data-settings-tab-button="wifi" aria-selected="false">Wi-Fi</button>
       <button class="tab-button" type="button" role="tab" data-settings-tab-button="calendar" aria-selected="false">Calendário</button>
+      <button class="tab-button" type="button" role="tab" data-settings-tab-button="alarm" aria-selected="false">Alarme</button>
     </nav>
 
     <section class="section" aria-labelledby="appearance-heading" data-settings-tab-panel="clock">
@@ -336,14 +340,6 @@
         <div class="field"><label for="calendar-day-color">Cor dos dias</label><input id="calendar-day-color" type="color" value="#ffffff"></div>
         <div class="field"><label for="calendar-event-color">Cor de hoje e eventos</label><input id="calendar-event-color" type="color" value="#64d9b4"></div>
       </div>
-      <h3>Alarmes visuais</h3>
-      <p class="hint">O visor pisca no horário definido. Toque uma vez em qualquer ponto para dispensar sem abrir um menu.</p>
-      <div class="push-times-grid">
-        <div class="field"><label for="alarm-time-1">Alarme 1</label><input id="alarm-time-1" type="time"></div>
-        <div class="field"><label for="alarm-time-2">Alarme 2</label><input id="alarm-time-2" type="time"></div>
-        <div class="field"><label for="alarm-time-3">Alarme 3</label><input id="alarm-time-3" type="time"></div>
-        <div class="field"><label for="alarm-time-4">Alarme 4</label><input id="alarm-time-4" type="time"></div>
-      </div>
       <h3>Eventos e notificações</h3>
       <div class="wifi-entry-row">
         <div class="field"><label for="event-date">Data</label><input id="event-date" type="date"></div>
@@ -369,6 +365,25 @@
       <p class="hint">Sem instalar aplicativo: abra o <a href="https://ntfy.sh/app" target="_blank" rel="noopener">ntfy no navegador</a>, assine este mesmo tópico e permita notificações do navegador. Para receber com a página fechada, ative as notificações em segundo plano nas configurações do ntfy quando o navegador permitir; caso contrário, mantenha a aba aberta. No iPhone, push em segundo plano pode exigir adicionar o site à tela inicial. A página do sininho no relógio continua disponível sem depender do telefone.</p>
       <p class="hint">O relógio envia os eventos de hoje nos horários definidos, quando conectado à internet. O tópico funciona como uma chave: qualquer pessoa que o descobrir pode ler ou publicar mensagens nele. Os títulos dos eventos são enviados ao serviço ntfy.</p>
       <p class="hint">SMS não está incluído: exige um provedor de mensagens e cobrança por envio.</p>
+    </section>
+
+    <section class="section tab-hidden" id="alarm-settings" data-settings-tab-panel="alarm" aria-labelledby="alarm-heading">
+      <div class="section-heading"><p class="section-description">Configure até cinco alarmes diários. Deixe um horário vazio para não usar aquela posição.</p></div>
+      <h2 id="alarm-heading">Alarmes visuais</h2>
+      <div class="alarm-preview" role="img" aria-label="Prévia do visor piscando com inversão de cores">
+        <div class="alarm-preview-face">08:30</div>
+        <strong>ALARME ATIVO</strong>
+        <p>Toque em qualquer ponto do visor para dispensar. Esse primeiro toque não abrirá nenhum menu.</p>
+      </div>
+      <p class="hint">No horário programado, o visor alterna entre as cores normais e suas cores negativas. O alarme é visual; não há som.</p>
+      <div class="push-times-grid">
+        <div class="field"><label for="alarm-time-1">Alarme diário 1</label><input id="alarm-time-1" type="time"></div>
+        <div class="field"><label for="alarm-time-2">Alarme diário 2</label><input id="alarm-time-2" type="time"></div>
+        <div class="field"><label for="alarm-time-3">Alarme diário 3</label><input id="alarm-time-3" type="time"></div>
+        <div class="field"><label for="alarm-time-4">Alarme diário 4</label><input id="alarm-time-4" type="time"></div>
+        <div class="field"><label for="alarm-time-5">Alarme diário 5</label><input id="alarm-time-5" type="time"></div>
+      </div>
+      <p class="hint">Os horários são diários e usam a hora local do relógio. Toque em “Salvar no relógio” para aplicar.</p>
     </section>
 
     <div class="compat" id="compatibility"></div>
@@ -745,8 +760,8 @@
       const alarmTimes = values.alarmSchedule.split(",");
       for (let i = 0; i < 4; i++) {
         document.querySelector(`#push-time-${i + 1}`).value = pushTimes[i] || "";
-        document.querySelector(`#alarm-time-${i + 1}`).value = alarmTimes[i] || "";
       }
+      for (let i = 0; i < 5; i++) document.querySelector(`#alarm-time-${i + 1}`).value = alarmTimes[i] || "";
       for (const [id, key] of [["calendar-month-font", "calendarMonthFont"], ["calendar-week-font", "calendarWeekFont"], ["calendar-day-font", "calendarDayFont"]]) document.querySelector(`#${id}`).value = values[key];
       for (const [id, key] of [["calendar-month-color", "calendarMonthColor"], ["calendar-week-color", "calendarWeekColor"], ["calendar-day-color", "calendarDayColor"], ["calendar-event-color", "calendarEventColor"]]) if (/^#[0-9a-f]{6}$/i.test(values[key])) document.querySelector(`#${id}`).value = values[key];
       renderCalendarPreview();

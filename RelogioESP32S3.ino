@@ -84,7 +84,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "6.1";
+const char* FIRMWARE_VERSION = "6.3";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/475c1aab8050a497e4711a34fa45229eec70ebc7/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -785,7 +785,7 @@ bool isValidNtfyTopic(const String& topic) {
   return true;
 }
 
-bool isValidPushSchedule(const String& schedule) {
+bool isValidSchedule(const String& schedule, uint8_t maximumEntries) {
   if (schedule.isEmpty()) return true;
   int start = 0;
   int previousMinute = -1;
@@ -800,10 +800,18 @@ bool isValidPushSchedule(const String& schedule) {
     int totalMinutes = hour * 60 + minute;
     if (hour > 23 || minute > 59 || totalMinutes <= previousMinute) return false;
     previousMinute = totalMinutes;
-    if (++count > 4) return false;
+    if (++count > maximumEntries) return false;
     start = end + 1;
   }
   return count > 0;
+}
+
+bool isValidPushSchedule(const String& schedule) {
+  return isValidSchedule(schedule, 4);
+}
+
+bool isValidAlarmSchedule(const String& schedule) {
+  return isValidSchedule(schedule, 5);
 }
 
 bool sendNtfyMessage(const String& message, const char* title) {
@@ -877,7 +885,7 @@ void loadDeviceSettings() {
     settingsPreferences.end();
   }
   if (!isValidPushSchedule(pushNotificationTimes)) pushNotificationTimes = "08:00";
-  if (!isValidPushSchedule(alarmScheduleTimes)) alarmScheduleTimes = "";
+  if (!isValidAlarmSchedule(alarmScheduleTimes)) alarmScheduleTimes = "";
 
   // Migra a configuração original que vinha gravada como São Paulo.
   if (locationName.equalsIgnoreCase("SAO PAULO") &&
@@ -1354,7 +1362,7 @@ void applyBLESettings() {
         }
         break;
       case BLE_SETTING_ALARM_SCHEDULE:
-        if (isValidPushSchedule(value)) {
+        if (isValidAlarmSchedule(value)) {
           alarmScheduleTimes = value;
           if (bleAlarmSchedule) bleAlarmSchedule->setValue(alarmScheduleTimes);
           changed = true;

@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **6.1**.
+Versão atual do firmware: **6.3**.
 
 ## Bibliotecas
 
@@ -47,7 +47,7 @@ Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador
 
 <https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/475c1aab8050a497e4711a34fa45229eec70ebc7/config.html>
 
-O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi e calendário. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais e manter até oito eventos no calendário. O relógio mostra os eventos na visualização mensal e um lembrete na tela inicial no dia correspondente.
+O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi, calendário e alarme. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais, manter até oito eventos no calendário e configurar até cinco alarmes diários.
 
 O relógio envia push de eventos do dia nos horários escolhidos, via ntfy.sh, quando conectado à internet. Para não instalar aplicativo, abra o cliente Web ntfy no navegador de cada aparelho, assine o mesmo tópico mostrado na aba Calendário e permita notificações. A entrega em segundo plano depende do suporte do navegador; quando necessário, mantenha a página aberta. O tópico aleatório é público para quem o conhecer, portanto deve ser tratado como uma senha. SMS exige um gateway de mensagens e conta de provedor; não faz parte do firmware.
 
@@ -55,7 +55,7 @@ Sem conexão, a hora continua avançando localmente; dados externos indisponíve
 
 A data de upload exibida na tela é gravada no primeiro boot com horário NTP após cada firmware novo. Ela é persistida em NVS.
 
-O calendário inclui uma prévia interativa com cores e tamanhos configuráveis. A aba também configura horários para notificações push via ntfy no navegador e alarmes visuais; no horário do alarme a tela inverte as cores até o primeiro toque, que o dispensa sem acionar um menu. A entrega em segundo plano pelo navegador depende do suporte do navegador; mantenha a página ntfy aberta quando necessário.
+O calendário inclui uma prévia interativa com cores e tamanhos configuráveis. A aba Alarme permite programar até cinco horários diários. Em cada horário a tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. A tela do calendário indica os eventos do mês e o lembrete do dia.
 
 ## Ícones
 

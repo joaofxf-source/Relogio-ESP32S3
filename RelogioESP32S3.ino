@@ -86,7 +86,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "12.1";
+const char* FIRMWARE_VERSION = "12.2";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/b16bd95044a7dc14b1abcc8bab5d91a839f585ff/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -2384,17 +2384,17 @@ void drawHomeScreen() {
 
   // Seven evenly spaced centers, tangent-safe to the left/right frame edges.
   const int footerY = display->height() - 60;
-  if (weather.valid) drawWeatherIcon(weather.code, 36, footerY);
+  if (weather.valid) drawWeatherIcon(weather.code, 44, footerY);
   if (weather.valid) {
-    drawTextCentered(String(weather.current, 0) + " C", 104, footerY, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextCentered(String(weather.current, 0) + " C", 109, footerY, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
-    drawTextCentered("-- C", 104, footerY, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextCentered("-- C", 109, footerY, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
-  drawCalendarIcon(172, footerY, infoColor);
+  drawCalendarIcon(174, footerY, infoColor);
   drawNotificationIcon(240, footerY, infoColor);
-  drawAlarmIcon(308, footerY, alarmIconColor);
-  drawWifiIcon(376, footerY);
-  drawInfoIcon(444, footerY);
+  drawAlarmIcon(306, footerY, alarmIconColor);
+  drawWifiIcon(371, footerY);
+  drawInfoIcon(436, footerY);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
@@ -2926,17 +2926,16 @@ void handleTouch() {
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
-        if (touchStartX < 70) activePage = 2;
-        else if (touchStartX >= 70 && touchStartX < 138) activePage = 2;
-        else if (touchStartX >= 138 && touchStartX < 206) {
+        if (touchStartX < 142) activePage = 2;
+        else if (touchStartX >= 142 && touchStartX < 207) {
           beginCalendarAtToday();
           activePage = 4;
-        } else if (touchStartX >= 206 && touchStartX < 274) {
+        } else if (touchStartX >= 207 && touchStartX < 273) {
           activePage = 5;
-        } else if (touchStartX >= 274 && touchStartX < 342) {
+        } else if (touchStartX >= 273 && touchStartX < 339) {
           activePage = 6;
-        } else if (touchStartX >= 342 && touchStartX < 410) activePage = 1;
-        else if (touchStartX >= 410) activePage = 3;
+        } else if (touchStartX >= 339 && touchStartX < 404) activePage = 1;
+        else if (touchStartX >= 404) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
         beginCalendarAtToday();
         activePage = 4;

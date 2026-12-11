@@ -96,6 +96,9 @@
     .preview-note { margin: 9px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
     .secondary-button, .location-button { min-height: 38px; border: 1px solid #bdd5dd; background: #f4fbfc; color: var(--cyan-dark); font-size: 12px; }
     .coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .wifi-subtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; padding: 5px; border: 1px solid var(--line); border-radius: 13px; background: #edf3f5; }
+    .wifi-subtab-button { min-height: 40px; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer; }
+    .wifi-subtab-button[aria-selected="true"] { background: #fff; color: var(--deep); box-shadow: 0 3px 10px rgba(19,55,74,.10); }
     .location-map { width: 100%; height: min(42vh, 390px); min-height: 260px; margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #e7eef1; z-index: 0; }
     .map-status { min-height: 20px; margin: 6px 0 0; color: var(--muted); font-size: 11px; }
     .location-button { width: 100%; margin-top: 2px; }
@@ -315,11 +318,15 @@
         <svg class="screen-preview is-active" id="preview-screen-wifi" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela Wi-Fi">
           <rect width="480" height="320" fill="#101820"/><circle cx="26" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="3"/><path d="m21 21 10 10m0-10-10 10" stroke="#ffffff" stroke-width="2.5"/>
           <g id="preview-wifi-content" fill="#ffffff">
-            <text class="preview-wifi-label" x="18" y="93">REDE CONECTADA</text><text id="preview-wifi-ssid" class="preview-wifi-value" x="18" y="126">Minha rede Wi-Fi</text>
-            <text class="preview-wifi-label" x="18" y="175">ENDERECO IP</text><text id="preview-wifi-ip" class="preview-wifi-value" x="18" y="205">192.168.1.100</text>
-            <text class="preview-wifi-label" x="270" y="175">SINAL</text><text id="preview-wifi-signal" class="preview-wifi-value" x="270" y="205">-54 dBm</text>
-            <text class="preview-wifi-label" x="18" y="247">GATEWAY</text><text id="preview-wifi-gateway" class="preview-wifi-value" x="18" y="277">192.168.1.1</text>
-            <text class="preview-wifi-label" x="270" y="247">ESTADO</text><text id="preview-wifi-status" class="preview-wifi-value" x="270" y="277">CONECTADO</text>
+            <rect x="18" y="57" width="444" height="62" rx="12" fill="none" stroke="#52636b" stroke-width="1.5"/>
+            <text class="preview-wifi-label" x="32" y="78">REDE CONECTADA</text><text id="preview-wifi-ssid" class="preview-wifi-value" x="32" y="105">Minha rede Wi-Fi</text>
+            <rect x="18" y="130" width="210" height="60" rx="10" fill="none" stroke="#52636b" stroke-width="1.5"/><rect x="240" y="130" width="222" height="60" rx="10" fill="none" stroke="#52636b" stroke-width="1.5"/>
+            <text class="preview-wifi-label" x="30" y="151">ENDERECO IP</text><text id="preview-wifi-ip" class="preview-wifi-value" x="30" y="177">192.168.1.100</text>
+            <text class="preview-wifi-label" x="252" y="151">SINAL</text><text id="preview-wifi-signal" class="preview-wifi-value" x="252" y="177">-54 dBm</text>
+            <rect x="18" y="200" width="210" height="60" rx="10" fill="none" stroke="#52636b" stroke-width="1.5"/><rect x="240" y="200" width="222" height="60" rx="10" fill="none" stroke="#52636b" stroke-width="1.5"/>
+            <text class="preview-wifi-label" x="30" y="221">GATEWAY</text><text id="preview-wifi-gateway" class="preview-wifi-value" x="30" y="247">192.168.1.1</text>
+            <text class="preview-wifi-label" x="252" y="221">ESTADO</text><text id="preview-wifi-status" class="preview-wifi-value" x="252" y="247">CONECTADO</text>
+            <rect x="18" y="270" width="444" height="36" rx="10" fill="none" stroke="#52636b" stroke-width="1.5"/><text x="240" y="294" text-anchor="middle" class="preview-wifi-label">REDES WI-FI SALVAS</text>
           </g>
         </svg>
         <p class="preview-note">A prévia da rede acompanha o tamanho da fonte e a cor configurados nesta aba.</p>
@@ -669,6 +676,45 @@
     }
     const wifiSettings = document.querySelector("#wifi-settings");
     wifiSettings.insertBefore(document.querySelector("#network-font").closest(".field"), document.querySelector("#wifi-ssid").closest(".wifi-entry-row"));
+    const wifiHeading = document.querySelector("#wifi-heading");
+    const wifiDescription = wifiHeading.nextElementSibling;
+    const wifiPreview = wifiSettings.querySelector(".preview-shell");
+    const wifiFontField = document.querySelector("#network-font").closest(".field");
+    const wifiEntry = document.querySelector("#wifi-ssid").closest(".wifi-entry-row");
+    const wifiAddButton = document.querySelector("#add-wifi-network");
+    const savedWifiList = document.querySelector("#saved-wifi-list");
+    const pendingWifiList = document.querySelector("#wifi-list");
+    const savedWifiHint = savedWifiList.previousElementSibling;
+    const pendingWifiHint = pendingWifiList.previousElementSibling;
+    const wifiSubtabs = document.createElement("div");
+    wifiSubtabs.className = "wifi-subtabs";
+    wifiSubtabs.setAttribute("role", "tablist");
+    wifiSubtabs.setAttribute("aria-label", "Opções de Wi-Fi");
+    const wifiPanels = {};
+    for (const [key, label] of [["overview", "Conexão"], ["saved", "Redes salvas"], ["add", "Adicionar rede"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "wifi-subtab-button";
+      button.dataset.wifiSubtab = key;
+      button.setAttribute("aria-selected", String(key === "overview"));
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        for (const [panelKey, panel] of Object.entries(wifiPanels)) panel.classList.toggle("tab-hidden", panelKey !== key);
+        wifiSubtabs.querySelectorAll("[data-wifi-subtab]").forEach(tab => tab.setAttribute("aria-selected", String(tab.dataset.wifiSubtab === key)));
+      });
+      wifiSubtabs.append(button);
+      const panel = document.createElement("div");
+      panel.dataset.wifiSubpanel = key;
+      panel.classList.toggle("tab-hidden", key !== "overview");
+      wifiPanels[key] = panel;
+    }
+    wifiPanels.overview.append(wifiFontField, wifiPreview);
+    wifiPanels.saved.append(savedWifiHint, savedWifiList);
+    const addIntro = document.createElement("p");
+    addIntro.className = "hint";
+    addIntro.textContent = "Adicione até cinco redes. Elas serão gravadas no relógio ao salvar; as senhas nunca são exibidas na lista.";
+    wifiPanels.add.append(addIntro, wifiEntry, wifiAddButton, pendingWifiHint, pendingWifiList);
+    wifiSettings.replaceChildren(wifiHeading, wifiDescription, wifiSubtabs, wifiPanels.overview, wifiPanels.saved, wifiPanels.add);
     activateSettingsTab("clock");
 
     function renderPendingWifiNetworks() {

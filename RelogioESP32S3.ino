@@ -86,7 +86,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "10.0";
+const char* FIRMWARE_VERSION = "11.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/bacdd9912bd94590a37c0864f47941b0aa162a64/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -2353,18 +2353,20 @@ void drawHomeScreen() {
     drawTextCentered("--/--/----", display->width() / 2, 198, dateFontSize, dateColor);
   }
 
-  const int footerY = display->height() - 54;
-  if (weather.valid) drawWeatherIcon(weather.code, 30, footerY);
+  // Centers are kept inside the seconds frame, away from its rounded corners.
+  // The six equal touch slots below map to these visual centers.
+  const int footerY = display->height() - 60;
+  if (weather.valid) drawWeatherIcon(weather.code, 40, footerY);
   if (weather.valid) {
-    drawTextAt(String(weather.current, 0) + " C", 52, footerY - 9, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextAt(String(weather.current, 0) + " C", 60, footerY - 10, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
-    drawTextAt("-- C", 52, footerY - 9, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextAt("-- C", 60, footerY - 10, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
-  drawCalendarIcon(142, footerY, infoColor);
-  drawNotificationIcon(218, footerY, infoColor);
-  drawAlarmIcon(294, footerY, alarmIconColor);
-  drawWifiIcon(370, footerY);
-  drawInfoIcon(446, footerY);
+  drawCalendarIcon(120, footerY, infoColor);
+  drawNotificationIcon(200, footerY, infoColor);
+  drawAlarmIcon(280, footerY, alarmIconColor);
+  drawWifiIcon(360, footerY);
+  drawInfoIcon(440, footerY);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
@@ -2494,18 +2496,49 @@ void drawWeatherPage() {
 
 void drawWifiPage() {
   drawDetailHeader("WI-FI");
+  const bool connected = WiFi.status() == WL_CONNECTED;
   const uint16_t labelColor = networkColor;
   const uint16_t valueColor = networkColor;
-  drawTextAt("REDE CONECTADA", 18, 82, 1, labelColor);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "Desconectado", 18, 105, networkFontSize, valueColor);
-  drawTextAt("ENDERECO IP", 18, 164, 1, labelColor);
-  drawTextAt("SINAL", 174, 164, 1, labelColor);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "--", 18, 186, networkFontSize, valueColor);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? String(WiFi.RSSI()) + " dBm" : "--", 174, 186, networkFontSize, valueColor);
-  drawTextAt("GATEWAY", 18, 238, 1, labelColor);
-  drawTextAt("ESTADO", 174, 238, 1, labelColor);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? WiFi.gatewayIP().toString() : "--", 18, 260, networkFontSize, valueColor);
-  drawTextAt(WiFi.status() == WL_CONNECTED ? "CONECTADO" : "RECONECTANDO", 174, 260, min(networkFontSize, (uint16_t)18), networkColor);
+  const uint16_t panelColor = COLOR_PANEL;
+  display->drawRoundRect(18, 58, display->width() - 36, 62, 12, panelColor);
+  drawTextAt("REDE CONECTADA", 32, 68, 1, labelColor);
+  String ssid = connected ? WiFi.SSID() : "Desconectado";
+  drawTextAt(ssid, 32, 87, min(networkFontSize, (uint16_t)22), valueColor);
+
+  const int cardWidth = (display->width() - 48) / 2;
+  display->drawRoundRect(18, 130, cardWidth, 60, 10, panelColor);
+  display->drawRoundRect(30 + cardWidth, 130, cardWidth, 60, 10, panelColor);
+  drawTextAt("ENDERECO IP", 30, 139, 1, labelColor);
+  drawTextAt(connected ? WiFi.localIP().toString() : "--", 30, 158, min(networkFontSize, (uint16_t)19), valueColor);
+  drawTextAt("SINAL", 42 + cardWidth, 139, 1, labelColor);
+  drawTextAt(connected ? String(WiFi.RSSI()) + " dBm" : "--", 42 + cardWidth, 158, min(networkFontSize, (uint16_t)19), valueColor);
+
+  display->drawRoundRect(18, 200, cardWidth, 60, 10, panelColor);
+  display->drawRoundRect(30 + cardWidth, 200, cardWidth, 60, 10, panelColor);
+  drawTextAt("GATEWAY", 30, 209, 1, labelColor);
+  drawTextAt(connected ? WiFi.gatewayIP().toString() : "--", 30, 228, min(networkFontSize, (uint16_t)19), valueColor);
+  drawTextAt("ESTADO", 42 + cardWidth, 209, 1, labelColor);
+  drawTextAt(connected ? "CONECTADO" : "RECONECTANDO", 42 + cardWidth, 228, min(networkFontSize, (uint16_t)17), valueColor);
+
+  display->drawRoundRect(18, 270, display->width() - 36, 36, 10, panelColor);
+  drawTextCentered("REDES WI-FI SALVAS", display->width() / 2, 288, 16, infoColor);
+}
+
+void drawSavedWifiPage() {
+  drawDetailHeader("REDES SALVAS");
+  const String connectedSsid = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "";
+  const int total = getWifiCandidateCount();
+  int rowY = 54;
+  for (int index = 0; index < total && index < 8; index++) {
+    String ssid, password;
+    if (!getWifiCandidate(index, ssid, password) || ssid.isEmpty()) continue;
+    const bool connected = ssid == connectedSsid;
+    display->drawRoundRect(20, rowY, display->width() - 40, 29, 8, connected ? accentColor : COLOR_PANEL);
+    drawTextAt(String(index + 1) + ".", 31, rowY + 6, 13, connected ? accentColor : infoColor);
+    drawTextAt(ssid, 60, rowY + 6, min(networkFontSize, (uint16_t)16), networkColor);
+    if (connected) drawTextAt("OK", display->width() - 46, rowY + 6, 12, accentColor);
+    rowY += 32;
+  }
 }
 
 void drawInfoPage() {
@@ -2795,6 +2828,7 @@ void drawPage() {
   display->fillScreen(COLOR_BG);
   if (activePage == 0) drawHomeScreen();
   if (activePage == 1) drawWifiPage();
+  if (activePage == 10) drawSavedWifiPage();
   if (activePage == 2) drawWeatherPage();
   if (activePage == 3) drawInfoPage();
   if (activePage == 4) drawCalendarPage();
@@ -2856,16 +2890,16 @@ void handleTouch() {
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
-        if (touchStartX < 104) activePage = 2;
-        else if (touchStartX >= 104 && touchStartX < 180) {
+        if (touchStartX < 80) activePage = 2;
+        else if (touchStartX >= 80 && touchStartX < 160) {
           beginCalendarAtToday();
           activePage = 4;
-        } else if (touchStartX >= 180 && touchStartX < 256) {
+        } else if (touchStartX >= 160 && touchStartX < 240) {
           activePage = 5;
-        } else if (touchStartX >= 256 && touchStartX < 332) {
+        } else if (touchStartX >= 240 && touchStartX < 320) {
           activePage = 6;
-        } else if (touchStartX >= 332 && touchStartX < 408) activePage = 1;
-        else if (touchStartX >= 408) activePage = 3;
+        } else if (touchStartX >= 320 && touchStartX < 400) activePage = 1;
+        else if (touchStartX >= 400) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
         beginCalendarAtToday();
         activePage = 4;
@@ -2875,6 +2909,11 @@ void handleTouch() {
       else if (touchStartY >= 72 && touchStartY < 138) activePage = 7;
       else if (touchStartY >= 142 && touchStartY < 208) activePage = 8;
       else if (touchStartY >= 212 && touchStartY < 278) activePage = 9;
+    } else if (activePage == 1) {
+      if (touchStartX < 64 && touchStartY < 58) activePage = 0;
+      else if (touchStartY >= 264) activePage = 10;
+    } else if (activePage == 10) {
+      if (touchStartX < 64 && touchStartY < 58) activePage = 1;
     } else if (activePage == 2) {
       if (touchStartX >= display->width() - 66 && touchStartY <= 58) manualWeatherUpdateRequested = true;
       else if (touchStartX < 64 && touchStartY < 58) activePage = 0;
@@ -2984,10 +3023,10 @@ void handleTouch() {
       activePage = 0;
     }
   } else if (activePage != 0 && horizontalDistance > 85 && verticalDistance < 70) {
-    activePage = 0;
+    activePage = activePage == 10 ? 1 : 0;
   }
 
-  if (activePage != previousPage || activePage == 4 || activePage == 5 || (activePage >= 6 && activePage <= 9)) drawPage();
+  if (activePage != previousPage || activePage == 4 || activePage == 5 || activePage == 10 || (activePage >= 6 && activePage <= 9)) drawPage();
 }
 
 void setup() {

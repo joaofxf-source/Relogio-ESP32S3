@@ -45,7 +45,7 @@ As credenciais ficam fora do controle de versão. Copie `secrets.h.example` para
 
 Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador HTTPS:
 
-<https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/f7a32d75fd78d10631f3e208ea107aa01150d1de/config.html>
+<https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/bacdd9912bd94590a37c0864f47941b0aa162a64/config.html>
 
 O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi, calendário e alarme. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. Na aba Clima, escolha o ponto da previsão tocando no mapa ou arrastando o marcador; latitude e longitude são preenchidas automaticamente e podem também ser ajustadas manualmente. É possível cadastrar redes Wi-Fi adicionais, manter até oito eventos no calendário, configurar até cinco alarmes diários, um alarme avulso e controlar cronômetro/temporizador. O menu do relógio identifica explicitamente os submenus Alarme, Cronômetro e Temporizador. O ícone de voltar tem tamanho e cor configuráveis; os ícones de alarme, cronômetro e temporizador também têm cor configurável.
 

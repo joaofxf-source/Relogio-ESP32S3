@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **8.0**.
+Versão atual do firmware: **9.0**.
 
 ## Bibliotecas
 
@@ -57,9 +57,19 @@ A data de upload exibida na tela é gravada no primeiro boot com horário NTP ap
 
 O calendário inclui uma prévia interativa com cores e tamanhos configuráveis, além de feriados nacionais e estaduais consultados no serviço Nager.Date. O município é configurável como referência, mas a API não oferece feriados municipais; cadastre esses dias como eventos. Feriados aparecem como “FERIADO”, separados dos eventos.
 
-A aba Alarme permite programar até cinco horários e descrições diárias; a descrição configurada aparece na faixa inferior quando o alarme toca. A tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. Alarmes da lista podem ser apagados diretamente no relógio e a exclusão sincroniza a lista BLE. Também há alarme avulso de uso único, cronômetro e temporizador, acessíveis pelo ícone de alarme e controláveis pelo relógio ou configurador. O cronômetro e o temporizador têm controles táteis de pausar, continuar e zerar; o temporizador permite ajustar minutos no relógio. A tela Sobre registra data e hora do primeiro boot com NTP após cada firmware novo.
+A aba Alarme permite programar até cinco horários e descrições diárias; a descrição configurada aparece na faixa inferior quando o alarme toca. A tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. Alarmes da lista podem ser apagados diretamente no relógio e a exclusão sincroniza a lista BLE. Também há alarme avulso de uso único, cronômetro e temporizador, acessíveis pelo ícone de alarme e controláveis pelo relógio ou configurador. O cronômetro e o temporizador têm controles táteis de pausar, continuar e zerar, além de ajuste em horas, minutos e segundos. A aba Alarme permite personalizar cores e tamanhos dos números e ícones; a aba Relógio oferece uma cor global para aplicar a toda a interface. A tela Sobre registra data e hora do primeiro boot com sincronização de rede após cada firmware novo.
 
-A tela de clima mostra também a previsão dos dois próximos dias, com informações numéricas substituídas por traços quando não há conexão.
+A tela de clima mostra também a previsão dos dois próximos dias. Se a atualização falhar, a leitura anterior é apagada e os dados de clima ficam ocultos até uma nova consulta bem-sucedida.
+
+## Clima via USB do computador
+
+O firmware tenta atualizar o clima a cada 30 minutos e descarta a leitura anterior quando a consulta falha. Também é possível forçar uma atualização pelo ícone no relógio ou pelo botão da aba Clima. Sem Wi-Fi, conecte a placa ao computador, feche o Monitor Serial e execute o relay PowerShell (o computador precisa ter internet):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\UsbWeatherRelay.ps1 COM3
+```
+
+Mantenha a janela aberta enquanto quiser fornecer dados pelo USB. O relay consulta clima e feriados e usa o relógio do computador para sincronizar a hora da placa. Se o computador/relay não estiver disponível, o relógio continua funcionando normalmente e mantém o clima em branco até uma consulta bem-sucedida. Push de notificações e outros serviços não cobertos pelo relay continuam dependendo do Wi-Fi da placa.
 
 ## Ícones
 

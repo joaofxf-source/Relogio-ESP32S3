@@ -121,6 +121,10 @@
     .alarm-preview { max-width:480px; margin:0 auto 18px; padding:24px; border-radius:16px; text-align:center; background:#101820; color:#fff; animation:alarm-blink 1s steps(1,end) infinite; }
     .alarm-preview-face { width:110px; height:110px; display:grid; place-items:center; margin:0 auto 14px; border:4px solid currentColor; border-radius:50%; font-size:24px; font-weight:700; }
     .alarm-setting-row { display:grid; grid-template-columns:minmax(105px,.7fr) minmax(0,1.3fr); gap:10px; }
+    .timer-duration-row { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .settings-submenu { margin:12px 0 18px; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:#fbfdfe; }
+    .settings-submenu summary { color:var(--ink); font-weight:800; cursor:pointer; padding:4px 0; }
+    .settings-submenu[open] summary { margin-bottom:12px; }
     .tool-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0; }
     @keyframes alarm-blink { 50% { background:#fff; color:#101820; } }
     .wifi-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
@@ -232,6 +236,7 @@
         <div class="color-row"><input id="accent-color" type="color" value="#00a6c8"><span class="color-value" id="accent-value">#00A6C8</span></div>
       </div>
       
+      <div class="field"><label for="global-display-color">Cor global de todos os elementos</label><div class="color-row"><input id="global-display-color" type="color" value="#ffffff"><span class="color-value" id="global-display-color-value">#FFFFFF</span></div><p class="hint">Ao escolher uma cor, ela é aplicada a todos os textos, ícones, calendário e borda. Depois, salve no relógio.</p></div>
       <div class="field"><span class="field-title">Tamanho das informações da rede (px)</span><div class="range-row"><input id="network-font" type="range" min="12" max="20" step="1" value="16"><output id="network-font-value" for="network-font">16 px</output></div></div>
       <div class="field"><span class="field-title">Tamanho dos detalhes do clima (px)</span><div class="range-row"><input id="weather-detail-font" type="range" min="12" max="28" step="1" value="16"><output id="weather-detail-font-value" for="weather-detail-font">16 px</output></div></div>
       <div class="field"><label for="date-color">Data</label><div class="color-row"><input id="date-color" type="color" value="#ffffff"><span class="color-value" id="date-color-value">#FFFFFF</span></div></div>
@@ -250,7 +255,7 @@
       <div class="preview-shell">
         <div class="preview-heading"><span>Prévia da tela do clima</span></div>
         <svg class="screen-preview is-active" id="preview-screen-weather" viewBox="0 0 480 320" role="img" aria-label="Prévia da tela do clima">
-          <rect width="480" height="320" fill="#101820"/><circle cx="26" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="3"/><path d="m21 21 10 10m0-10-10 10" stroke="#ffffff" stroke-width="2.5"/>
+          <rect width="480" height="320" fill="#101820"/><circle cx="26" cy="26" r="12" fill="none" stroke="#ffffff" stroke-width="3"/><path d="M32 26H20m0 0 5-5m-5 5 5 5" stroke="#ffffff" stroke-width="2.5"/><circle cx="446" cy="26" r="10" fill="none" stroke="#ffffff" stroke-width="2.5"/><path d="m440 20 1-6 6 1m5 17-1 6-6-1" stroke="#ffffff" stroke-width="2.5"/>
           <g transform="translate(53 84)" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round">
             <circle cx="25" cy="8" r="13"/><path d="M25-13v-8m-15 14-6-6m38 6 6-6"/>
           </g>
@@ -266,8 +271,8 @@
             <path d="M290 168q8-9 16 0m-14 4h12m-9 6-2 4m6-4-2 4m6-4-2 4"/>
           </g>
           <g fill="#ffffff">
-            <text class="preview-weather-card-label" x="326" y="65">MINIMA</text><text id="preview-weather-min" class="preview-weather-card-value" x="326" y="83">18 C</text>
-            <text class="preview-weather-card-label" x="326" y="114">MAXIMA</text><text id="preview-weather-max" class="preview-weather-card-value" x="326" y="132">28 C</text>
+            <text class="preview-weather-card-label" x="326" y="65">MIN</text><text id="preview-weather-min" class="preview-weather-card-value" x="326" y="83">18 C</text>
+            <text class="preview-weather-card-label" x="326" y="114">MAX</text><text id="preview-weather-max" class="preview-weather-card-value" x="326" y="132">28 C</text>
             <text class="preview-weather-card-label" x="326" y="163">CHUVA</text><text id="preview-weather-rain" class="preview-weather-card-value" x="326" y="181">10%</text>
           </g>
           <g fill="#1b2a32"><rect x="10" y="204" width="458" height="48" rx="7"/><rect x="10" y="258" width="458" height="48" rx="7"/></g>
@@ -276,6 +281,8 @@
         <p class="preview-note">A prévia do clima acompanha a cidade, a temperatura, os detalhes e as cores configuradas nesta aba.</p>
       </div>
       <h2 id="climate-controls-heading">Exibição do clima</h2>
+      <button class="secondary-button" id="weather-refresh-button" type="button">Carregar informações agora</button>
+      <p class="hint">A previsão é atualizada a cada 30 minutos. Se o Wi-Fi não estiver conectado, use o relay USB no computador seguindo as instruções do arquivo UsbWeatherRelay.ps1.</p>
       <div id="climate-controls"></div>
     </section>
 
@@ -379,7 +386,12 @@
     <section class="section tab-hidden" id="alarm-settings" data-settings-tab-panel="alarm" aria-labelledby="alarm-heading">
       <div class="section-heading"><p class="section-description">Configure até cinco alarmes diários. Deixe um horário vazio para não usar aquela posição.</p></div>
       <h2 id="alarm-heading">Alarmes visuais</h2>
-      <div class="field"><label for="alarm-icons-color">Cor dos ícones de alarme, cronômetro e temporizador</label><div class="color-row"><input id="alarm-icons-color" type="color" value="#ffffff"><span class="color-value" id="alarm-icons-color-value">#FFFFFF</span></div></div>
+      <details class="settings-submenu"><summary>Aparência dos números e ícones</summary>
+        <div class="field"><label for="alarm-number-color">Cor dos números</label><div class="color-row"><input id="alarm-number-color" type="color" value="#ffffff"><span class="color-value" id="alarm-number-color-value">#FFFFFF</span></div></div>
+        <div class="field"><label for="alarm-number-size">Tamanho dos números</label><div class="range-row"><input id="alarm-number-size" type="range" min="24" max="48" step="2" value="36"><output id="alarm-number-size-value">36 px</output></div></div>
+        <div class="field"><label for="alarm-icons-color">Cor dos ícones</label><div class="color-row"><input id="alarm-icons-color" type="color" value="#ffffff"><span class="color-value" id="alarm-icons-color-value">#FFFFFF</span></div></div>
+        <div class="field"><label for="alarm-icon-size">Tamanho dos ícones</label><div class="range-row"><input id="alarm-icon-size" type="range" min="8" max="22" step="1" value="14"><output id="alarm-icon-size-value">14 px</output></div></div>
+      </details>
       <div class="alarm-preview" role="img" aria-label="Prévia do visor piscando com inversão de cores">
         <div class="alarm-preview-face">08:30</div>
         <strong id="alarm-preview-description">Tirar a pizza do forno</strong>
@@ -395,7 +407,7 @@
       <p class="hint">Os horários são diários e usam a hora local do relógio. Toque em “Salvar no relógio” para aplicar.</p>
       <h3>Cronômetro</h3><p class="hint">Também pode ser controlado diretamente no relógio.</p>
       <div class="tool-actions"><button class="secondary-button" data-stopwatch-action="START" type="button">Iniciar</button><button class="secondary-button" data-stopwatch-action="PAUSE" type="button">Pausar</button><button class="secondary-button" data-stopwatch-action="RESET" type="button">Zerar</button></div>
-      <h3>Temporizador</h3><div class="field"><label for="timer-minutes">Duração (minutos)</label><input id="timer-minutes" type="number" min="1" max="99" value="5"></div>
+      <h3>Temporizador</h3><div class="alarm-setting-row timer-duration-row"><div class="field"><label for="timer-hours">Horas</label><input id="timer-hours" type="number" min="0" max="99" value="0"></div><div class="field"><label for="timer-minutes">Minutos</label><input id="timer-minutes" type="number" min="0" max="59" value="5"></div><div class="field"><label for="timer-seconds">Segundos</label><input id="timer-seconds" type="number" min="0" max="59" value="0"></div></div>
       <div class="tool-actions"><button class="secondary-button" data-timer-action="START" type="button">Iniciar</button><button class="secondary-button" data-timer-action="PAUSE" type="button">Pausar</button><button class="secondary-button" data-timer-action="RESET" type="button">Zerar</button></div>
     </section>
 
@@ -449,6 +461,10 @@
       timerAction: "a11b0034-6f7a-4f4a-a534-4e8d1c6a9c01",
       stopwatchAction: "a11b0035-6f7a-4f4a-a534-4e8d1c6a9c01",
       alarmIconColor: "a11b0039-6f7a-4f4a-a534-4e8d1c6a9c01",
+      toolNumberColor: "a11b003a-6f7a-4f4a-a534-4e8d1c6a9c01",
+      toolNumberSize: "a11b003b-6f7a-4f4a-a534-4e8d1c6a9c01",
+      toolIconSize: "a11b003c-6f7a-4f4a-a534-4e8d1c6a9c01",
+      weatherRefresh: "a11b003d-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarMonthFont: "a11b0024-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarWeekFont: "a11b0025-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarDayFont: "a11b0026-6f7a-4f4a-a534-4e8d1c6a9c01",
@@ -713,6 +729,20 @@
     document.querySelector("#alarm-icons-color").addEventListener("input", event => {
       document.querySelector("#alarm-icons-color-value").textContent = event.target.value.toUpperCase();
     });
+    document.querySelector("#alarm-number-color").addEventListener("input", event => { document.querySelector("#alarm-number-color-value").textContent = event.target.value.toUpperCase(); });
+    for (const [id, output] of [["alarm-number-size", "#alarm-number-size-value"], ["alarm-icon-size", "#alarm-icon-size-value"]]) document.querySelector(`#${id}`).addEventListener("input", event => updateRangeOutput(event.target, output));
+    const globalColorTargets = ["accent-color", "clock-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color", "calendar-month-color", "calendar-week-color", "calendar-day-color", "calendar-event-color", "close-color", "alarm-icons-color", "alarm-number-color"];
+    document.querySelector("#global-display-color").addEventListener("input", event => {
+      const color = event.target.value.toUpperCase();
+      document.querySelector("#global-display-color-value").textContent = color;
+      for (const id of globalColorTargets) {
+        document.querySelector(`#${id}`).value = color;
+        const output = document.querySelector(`#${id === "accent-color" ? "accent-value" : `${id}-value`}`);
+        if (output) output.textContent = color;
+      }
+      updatePreview();
+      renderCalendarPreview();
+    });
     document.querySelector("#reset-appearance").addEventListener("click", () => {
       const defaults = { "#clock-font": 120, "#date-font": 26, "#temperature-font": 20, "#city-font": 20, "#sync-font": 20, "#network-font": 16, "#weather-detail-font": 16 };
       for (const [selector, value] of Object.entries(defaults)) {
@@ -828,9 +858,18 @@
       document.querySelector("#close-size").value = values.closeSize || "22";
       if (/^#[0-9a-f]{6}$/i.test(values.closeColor)) document.querySelector("#close-color").value = values.closeColor;
       document.querySelector("#quick-alarm").value = values.quickAlarm.includes(" ") ? values.quickAlarm.replace(" ", "T") : "";
-      document.querySelector("#timer-minutes").value = Math.max(1, Math.round(Number(values.timerPreset || 300) / 60));
+      const timerTotal = Math.max(1, Number(values.timerPreset || 300));
+      document.querySelector("#timer-hours").value = Math.floor(timerTotal / 3600);
+      document.querySelector("#timer-minutes").value = Math.floor((timerTotal % 3600) / 60);
+      document.querySelector("#timer-seconds").value = timerTotal % 60;
       if (/^#[0-9a-f]{6}$/i.test(values.alarmIconColor || "")) document.querySelector("#alarm-icons-color").value = values.alarmIconColor;
       document.querySelector("#alarm-icons-color-value").textContent = document.querySelector("#alarm-icons-color").value.toUpperCase();
+      if (/^#[0-9a-f]{6}$/i.test(values.toolNumberColor || "")) document.querySelector("#alarm-number-color").value = values.toolNumberColor;
+      document.querySelector("#alarm-number-color-value").textContent = document.querySelector("#alarm-number-color").value.toUpperCase();
+      document.querySelector("#alarm-number-size").value = values.toolNumberSize || "36";
+      document.querySelector("#alarm-icon-size").value = values.toolIconSize || "14";
+      updateRangeOutput(document.querySelector("#alarm-number-size"), "#alarm-number-size-value");
+      updateRangeOutput(document.querySelector("#alarm-icon-size"), "#alarm-icon-size-value");
       updateRangeOutput(document.querySelector("#clock-font"), "#clock-font-value");
       updateRangeOutput(document.querySelector("#date-font"), "#date-font-value");
       updateRangeOutput(document.querySelector("#temperature-font"), "#temperature-font-value");
@@ -846,6 +885,8 @@
           document.querySelector(`#${outputId}`).textContent = color.toUpperCase();
         }
       }
+      document.querySelector("#global-display-color").value = values.clockColor || "#ffffff";
+      document.querySelector("#global-display-color-value").textContent = document.querySelector("#global-display-color").value.toUpperCase();
       document.querySelector("#city").value = values.city;
       locationMode = values.locationMode;
       document.querySelector("#latitude").value = values.latitude;
@@ -867,7 +908,10 @@
       const holidayRegion = document.querySelector("#holiday-region").value.trim().toUpperCase();
       const holidayCity = document.querySelector("#holiday-city").value.trim();
       const quickAlarm = document.querySelector("#quick-alarm").value;
+      const timerHours = Number(document.querySelector("#timer-hours").value);
       const timerMinutes = Number(document.querySelector("#timer-minutes").value);
+      const timerSeconds = Number(document.querySelector("#timer-seconds").value);
+      const timerTotalSeconds = timerHours * 3600 + timerMinutes * 60 + timerSeconds;
       const collectTimes = prefix => [...document.querySelectorAll(`[id^="${prefix}-time-"]`)].map(input => input.value).filter(Boolean).sort();
       const pushTimes = [...new Set(collectTimes("push"))];
       const alarmEntries = [...Array(5).keys()].map(index => ({
@@ -884,7 +928,7 @@
       if (holidayRegion && !/^[A-Z0-9-]{2,8}$/.test(holidayRegion)) throw new Error("Código de estado/região inválido (ex.: BR-RJ).");
       if (!holidayCity) throw new Error("Informe o município de referência.");
       if (quickAlarm && new Date(quickAlarm).getTime() <= Date.now()) throw new Error("O alarme avulso deve estar marcado para um horário futuro.");
-      if (!Number.isFinite(timerMinutes) || timerMinutes < 1 || timerMinutes > 99) throw new Error("O temporizador deve ter entre 1 e 99 minutos.");
+      if (!Number.isInteger(timerHours) || timerHours < 0 || timerHours > 99 || !Number.isInteger(timerMinutes) || timerMinutes < 0 || timerMinutes > 59 || !Number.isInteger(timerSeconds) || timerSeconds < 0 || timerSeconds > 59 || timerTotalSeconds < 1 || timerTotalSeconds > 359999) throw new Error("Informe uma duração válida, entre 1 segundo e 99:59:59.");
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(ntfyTopic)) throw new Error("O tópico deve ter de 8 a 64 caracteres: letras, números, hífen ou sublinhado.");
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude inválida.");
       if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new Error("Longitude inválida.");
@@ -893,6 +937,9 @@
       setStatus("Enviando configurações ao relógio...");
       const values = {
         alarmIconColor: document.querySelector("#alarm-icons-color").value.toUpperCase(),
+        toolNumberColor: document.querySelector("#alarm-number-color").value.toUpperCase(),
+        toolNumberSize: document.querySelector("#alarm-number-size").value,
+        toolIconSize: document.querySelector("#alarm-icon-size").value,
         clockFont: document.querySelector("#clock-font").value,
         dateFont: document.querySelector("#date-font").value,
         temperatureFont: document.querySelector("#temperature-font").value,
@@ -905,7 +952,7 @@
         closeSize: document.querySelector("#close-size").value,
         closeColor: document.querySelector("#close-color").value.toUpperCase(),
         quickAlarm: quickAlarm || "-",
-        timerPreset: String(Math.max(60, Math.min(5999, timerMinutes * 60))),
+        timerPreset: String(timerTotalSeconds),
         accent: document.querySelector("#accent-color").value.toUpperCase(),
         clockColor: document.querySelector("#clock-color").value.toUpperCase(),
         dateColor: document.querySelector("#date-color").value.toUpperCase(),
@@ -1057,6 +1104,11 @@
       try { await writeSetting("quickAlarm", "-"); document.querySelector("#quick-alarm").value = ""; setStatus("Alarme avulso cancelado.", "success"); }
       catch (error) { setStatus(error.message || "Não foi possível cancelar o alarme.", "error"); }
     });
+    document.querySelector("#weather-refresh-button").addEventListener("click", async () => {
+      if (!service) { setStatus("Conecte ao relógio para solicitar a atualização do clima.", "error"); return; }
+      try { await writeSetting("weatherRefresh", "1"); setStatus("Atualização solicitada. O relógio tentará Wi-Fi ou o relay USB ativo.", "success"); }
+      catch (error) { setStatus(error.message || "Não foi possível solicitar a atualização.", "error"); }
+    });
     for (const button of document.querySelectorAll("[data-stopwatch-action]")) button.addEventListener("click", async () => {
       if (!service) { setStatus("Conecte ao relógio antes de controlar o cronômetro.", "error"); return; }
       try { await writeSetting("stopwatchAction", button.dataset.stopwatchAction); setStatus("Comando do cronômetro enviado.", "success"); }
@@ -1065,8 +1117,15 @@
     for (const button of document.querySelectorAll("[data-timer-action]")) button.addEventListener("click", async () => {
       if (!service) { setStatus("Conecte ao relógio antes de controlar o temporizador.", "error"); return; }
       try {
-        const seconds = Math.max(60, Math.min(5999, Number(document.querySelector("#timer-minutes").value) * 60));
-        await writeSetting("timerPreset", String(seconds));
+        if (["START", "RESET"].includes(button.dataset.timerAction)) {
+          const hours = Number(document.querySelector("#timer-hours").value);
+          const minutes = Number(document.querySelector("#timer-minutes").value);
+          const secondsPart = Number(document.querySelector("#timer-seconds").value);
+          if (![hours, minutes, secondsPart].every(Number.isInteger) || hours < 0 || hours > 99 || minutes < 0 || minutes > 59 || secondsPart < 0 || secondsPart > 59) throw new Error("Confira horas, minutos e segundos.");
+          const totalSeconds = hours * 3600 + minutes * 60 + secondsPart;
+          if (totalSeconds < 1 || totalSeconds > 359999) throw new Error("A duração deve ficar entre 1 segundo e 99:59:59.");
+          await writeSetting("timerPreset", String(totalSeconds));
+        }
         await writeSetting("timerAction", button.dataset.timerAction);
         setStatus("Comando do temporizador enviado.", "success");
       } catch (error) { setStatus(error.message || "Falha ao controlar o temporizador.", "error"); }

@@ -11,6 +11,7 @@
 #include <Wire.h>
 #include <math.h>
 #include <time.h>
+#include <sys/time.h>
 #include <esp_system.h>
 #include "secrets.h"
 #include <OpenFontRender.h>
@@ -85,7 +86,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "8.0";
+const char* FIRMWARE_VERSION = "9.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/b61b8f75557f2bfd504a0509d78ccb263d478cb5/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -147,6 +148,10 @@ const char* BLE_HOLIDAY_COUNTRY_UUID = "a11b0036-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_HOLIDAY_REGION_UUID = "a11b0037-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_HOLIDAY_CITY_UUID = "a11b0038-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_ALARM_ICON_COLOR_UUID = "a11b0039-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TOOL_NUMBER_COLOR_UUID = "a11b003a-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TOOL_NUMBER_SIZE_UUID = "a11b003b-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TOOL_ICON_SIZE_UUID = "a11b003c-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_WEATHER_REFRESH_UUID = "a11b003d-6f7a-4f4a-a534-4e8d1c6a9c01";
 static const char NTFY_ROOT_CA[] PROGMEM = R"CERT(-----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
 TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
@@ -222,6 +227,10 @@ BLECharacteristic* bleHolidayCountry = nullptr;
 BLECharacteristic* bleHolidayRegion = nullptr;
 BLECharacteristic* bleHolidayCity = nullptr;
 BLECharacteristic* bleAlarmIconColor = nullptr;
+BLECharacteristic* bleToolNumberColor = nullptr;
+BLECharacteristic* bleToolNumberSize = nullptr;
+BLECharacteristic* bleToolIconSize = nullptr;
+BLECharacteristic* bleWeatherRefresh = nullptr;
 BLECharacteristic* bleCalendarMonthFont = nullptr;
 BLECharacteristic* bleCalendarWeekFont = nullptr;
 BLECharacteristic* bleCalendarDayFont = nullptr;
@@ -286,7 +295,8 @@ enum BLESetting : uint8_t {
   BLE_SETTING_CLOSE_SIZE, BLE_SETTING_CLOSE_COLOR, BLE_SETTING_QUICK_ALARM,
   BLE_SETTING_TIMER_PRESET, BLE_SETTING_TIMER_ACTION, BLE_SETTING_STOPWATCH_ACTION,
   BLE_SETTING_HOLIDAY_COUNTRY, BLE_SETTING_HOLIDAY_REGION, BLE_SETTING_HOLIDAY_CITY,
-  BLE_SETTING_ALARM_ICON_COLOR
+  BLE_SETTING_ALARM_ICON_COLOR, BLE_SETTING_TOOL_NUMBER_COLOR,
+  BLE_SETTING_TOOL_NUMBER_SIZE, BLE_SETTING_TOOL_ICON_SIZE, BLE_SETTING_WEATHER_REFRESH
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -346,6 +356,10 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_HOLIDAY_REGION_UUID) message.setting = BLE_SETTING_HOLIDAY_REGION;
     else if (uuid == BLE_HOLIDAY_CITY_UUID) message.setting = BLE_SETTING_HOLIDAY_CITY;
     else if (uuid == BLE_ALARM_ICON_COLOR_UUID) message.setting = BLE_SETTING_ALARM_ICON_COLOR;
+    else if (uuid == BLE_TOOL_NUMBER_COLOR_UUID) message.setting = BLE_SETTING_TOOL_NUMBER_COLOR;
+    else if (uuid == BLE_TOOL_NUMBER_SIZE_UUID) message.setting = BLE_SETTING_TOOL_NUMBER_SIZE;
+    else if (uuid == BLE_TOOL_ICON_SIZE_UUID) message.setting = BLE_SETTING_TOOL_ICON_SIZE;
+    else if (uuid == BLE_WEATHER_REFRESH_UUID) message.setting = BLE_SETTING_WEATHER_REFRESH;
     else return;
 
     String value = characteristic->getValue();
@@ -420,7 +434,11 @@ int lastClockMinute = -1;
 unsigned long lastFramePaintMs = 0;
 float lastFrameProgress = 0.0f;
 unsigned long lastWeatherUpdate = 0;
-const unsigned long WEATHER_INTERVAL_MS = 5UL * 60UL * 1000UL;
+const unsigned long WEATHER_INTERVAL_MS = 30UL * 60UL * 1000UL;
+bool manualWeatherUpdateRequested = false;
+bool usbWeatherRequestPending = false;
+unsigned long usbWeatherRequestMs = 0;
+String usbWeatherInput;
 bool locationNeedsLookup = true;
 bool calendarReminderEnabled = true;
 bool pushNotificationsEnabled = false;
@@ -433,6 +451,9 @@ String activeAlarmDescription;
 int closeIconSize = 22;
 uint16_t closeIconColor = COLOR_WHITE;
 uint16_t alarmIconColor = COLOR_WHITE;
+uint16_t toolNumberColor = COLOR_WHITE;
+uint8_t toolNumberSize = 36;
+uint8_t toolIconSize = 14;
 bool quickAlarmSet = false;
 int quickAlarmHour = 7;
 int quickAlarmMinute = 0;
@@ -441,7 +462,7 @@ bool stopwatchRunning = false;
 unsigned long stopwatchStartedMs = 0;
 unsigned long stopwatchElapsedMs = 0;
 bool timerRunning = false;
-int timerSetSeconds = 300;
+uint32_t timerSetSeconds = 300;
 unsigned long timerStartedMs = 0;
 unsigned long timerRemainingMs = 300000;
 String lastAlarmMarker;
@@ -990,7 +1011,10 @@ void loadDeviceSettings() {
   closeIconSize = constrain(settingsPreferences.getInt("closeSize", 22), 14, 36);
   closeIconColor = parseAccentColor(settingsPreferences.getString("closeColor", "#FFFFFF"));
   alarmIconColor = parseAccentColor(settingsPreferences.getString("alarmIconColor", "#FFFFFF"));
-  timerSetSeconds = constrain(settingsPreferences.getUShort("timerSec", 300), 1, 5999);
+  toolNumberColor = parseAccentColor(settingsPreferences.getString("toolNumColor", "#FFFFFF"));
+  toolNumberSize = constrain(settingsPreferences.getUChar("toolNumSize", 36), 24, 48);
+  toolIconSize = constrain(settingsPreferences.getUChar("toolIconSize", 14), 8, 22);
+  timerSetSeconds = constrain(settingsPreferences.getUInt("timerSec", 300), 1UL, 359999UL);
   timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
   holidayCountry = settingsPreferences.getString("holidayCountry", "BR");
   holidayRegion = settingsPreferences.getString("holidayRegion", "BR-RJ");
@@ -1059,7 +1083,10 @@ void saveDeviceSettings() {
   settingsPreferences.putInt("closeSize", closeIconSize);
   settingsPreferences.putString("closeColor", accentColorToString(closeIconColor));
   settingsPreferences.putString("alarmIconColor", accentColorToString(alarmIconColor));
-  settingsPreferences.putUShort("timerSec", timerSetSeconds);
+  settingsPreferences.putString("toolNumColor", accentColorToString(toolNumberColor));
+  settingsPreferences.putUChar("toolNumSize", toolNumberSize);
+  settingsPreferences.putUChar("toolIconSize", toolIconSize);
+  settingsPreferences.putUInt("timerSec", timerSetSeconds);
   settingsPreferences.putString("holidayCountry", holidayCountry);
   settingsPreferences.putString("holidayRegion", holidayRegion);
   settingsPreferences.putString("holidayCity", holidayCity);
@@ -1352,6 +1379,10 @@ void startBLEConfiguration() {
   bleHolidayRegion = service->createCharacteristic(BLEUUID(String(BLE_HOLIDAY_REGION_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleHolidayCity = service->createCharacteristic(BLEUUID(String(BLE_HOLIDAY_CITY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleAlarmIconColor = service->createCharacteristic(BLEUUID(String(BLE_ALARM_ICON_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleToolNumberColor = service->createCharacteristic(BLEUUID(String(BLE_TOOL_NUMBER_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleToolNumberSize = service->createCharacteristic(BLEUUID(String(BLE_TOOL_NUMBER_SIZE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleToolIconSize = service->createCharacteristic(BLEUUID(String(BLE_TOOL_ICON_SIZE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleWeatherRefresh = service->createCharacteristic(BLEUUID(String(BLE_WEATHER_REFRESH_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarList->setValue(getCalendarEventList());
   bleCalendarNotify->setValue(calendarReminderEnabled ? "1" : "0");
   bleNtfyTopic->setValue(ntfyTopic);
@@ -1414,6 +1445,10 @@ void startBLEConfiguration() {
   bleHolidayRegion->setCallbacks(&callbacks);
   bleHolidayCity->setCallbacks(&callbacks);
   bleAlarmIconColor->setCallbacks(&callbacks);
+  bleToolNumberColor->setCallbacks(&callbacks);
+  bleToolNumberSize->setCallbacks(&callbacks);
+  bleToolIconSize->setCallbacks(&callbacks);
+  bleWeatherRefresh->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -1452,6 +1487,10 @@ void startBLEConfiguration() {
   bleHolidayRegion->setValue(holidayRegion);
   bleHolidayCity->setValue(holidayCity);
   bleAlarmIconColor->setValue(accentColorToString(alarmIconColor));
+  bleToolNumberColor->setValue(accentColorToString(toolNumberColor));
+  bleToolNumberSize->setValue(String(toolNumberSize));
+  bleToolIconSize->setValue(String(toolIconSize));
+  bleWeatherRefresh->setValue("PRONTO");
   service->start();
 
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
@@ -1669,7 +1708,7 @@ void applyBLESettings() {
         if (bleQuickAlarm) bleQuickAlarm->setValue(quickAlarmSet ? quickAlarmDate + " " + value.substring(11, 16) : "-");
         break;
       case BLE_SETTING_TIMER_PRESET:
-        timerSetSeconds = constrain(value.toInt(), 1, 5999);
+        timerSetSeconds = constrain(value.toInt(), 1, 359999);
         timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
         changed = true;
         break;
@@ -1702,6 +1741,22 @@ void applyBLESettings() {
       case BLE_SETTING_ALARM_ICON_COLOR:
         alarmIconColor = parseAccentColor(value);
         changed = true;
+        break;
+      case BLE_SETTING_TOOL_NUMBER_COLOR:
+        toolNumberColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_TOOL_NUMBER_SIZE:
+        toolNumberSize = constrain(value.toInt(), 24, 48);
+        changed = true;
+        break;
+      case BLE_SETTING_TOOL_ICON_SIZE:
+        toolIconSize = constrain(value.toInt(), 8, 22);
+        changed = true;
+        break;
+      case BLE_SETTING_WEATHER_REFRESH:
+        manualWeatherUpdateRequested = true;
+        if (bleWeatherRefresh) bleWeatherRefresh->setValue("PRONTO");
         break;
       case BLE_SETTING_ACCENT:
         accentColor = parseAccentColor(value);
@@ -1760,7 +1815,15 @@ void applyBLESettings() {
 }
 
 void updateWeather() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  weather = WeatherData();
+  lastWeatherUpdate = millis();
+  if (WiFi.status() != WL_CONNECTED) {
+    usbWeatherRequestPending = true;
+    usbWeatherRequestMs = millis();
+    Serial.printf("WXREQ:%.4f,%.4f,%s,%s\n", weatherLatitude, weatherLongitude, holidayCountry.c_str(), holidayRegion.c_str());
+    return;
+  }
+  usbWeatherRequestPending = false;
 
   if (locationNeedsLookup) resolveLocationForWeather();
 
@@ -1776,7 +1839,12 @@ void updateWeather() {
 
   http.setTimeout(2000);
   http.setConnectTimeout(2000);
-  if (!http.begin(client, url)) return;
+  if (!http.begin(client, url)) {
+    usbWeatherRequestPending = true;
+    usbWeatherRequestMs = millis();
+    Serial.printf("WXREQ:%.4f,%.4f,%s,%s\n", weatherLatitude, weatherLongitude, holidayCountry.c_str(), holidayRegion.c_str());
+    return;
+  }
   int status = http.GET();
   if (status == HTTP_CODE_OK) {
     DynamicJsonDocument document(8192);
@@ -1832,7 +1900,90 @@ void updateWeather() {
     }
   }
   http.end();
+  if (!weather.valid) {
+    usbWeatherRequestPending = true;
+    usbWeatherRequestMs = millis();
+    Serial.printf("WXREQ:%.4f,%.4f,%s,%s\n", weatherLatitude, weatherLongitude, holidayCountry.c_str(), holidayRegion.c_str());
+  }
   lastWeatherUpdate = millis();
+}
+
+void processUsbWeatherBridge() {
+  while (Serial.available()) {
+    char incoming = (char)Serial.read();
+    if (incoming == '\r') continue;
+    if (incoming != '\n') {
+      if (usbWeatherInput.length() < 16000) usbWeatherInput += incoming;
+      else usbWeatherInput = "";
+      continue;
+    }
+    if (!usbWeatherInput.startsWith("WXRES:")) { usbWeatherInput = ""; continue; }
+    String payload = usbWeatherInput.substring(6);
+    usbWeatherInput = "";
+    DynamicJsonDocument document(24576);
+    if (deserializeJson(document, payload)) continue;
+    JsonObjectConst weatherDocument = document["weather"].as<JsonObjectConst>();
+    WeatherData received;
+    received.current = weatherDocument["current"]["temperature_2m"] | NAN;
+    received.code = weatherDocument["current"]["weather_code"] | -1;
+    received.cloudCover = weatherDocument["current"]["cloud_cover"] | NAN;
+    received.precipitation = weatherDocument["current"]["precipitation"] | NAN;
+    received.rain = weatherDocument["current"]["rain"] | NAN;
+    received.isDay = weatherDocument["current"]["is_day"] | 1;
+    received.minimum = weatherDocument["daily"]["temperature_2m_min"][0] | NAN;
+    received.maximum = weatherDocument["daily"]["temperature_2m_max"][0] | NAN;
+    received.rainProbability = weatherDocument["daily"]["precipitation_probability_max"][0] | -1;
+    JsonArrayConst dates = weatherDocument["daily"]["time"].as<JsonArrayConst>();
+    JsonArrayConst mins = weatherDocument["daily"]["temperature_2m_min"].as<JsonArrayConst>();
+    JsonArrayConst maxs = weatherDocument["daily"]["temperature_2m_max"].as<JsonArrayConst>();
+    JsonArrayConst codes = weatherDocument["daily"]["weather_code"].as<JsonArrayConst>();
+    for (uint8_t day = 0; day < 2; day++) {
+      received.nextDate[day] = dates[day + 1] | "";
+      received.nextMinimum[day] = mins[day + 1] | NAN;
+      received.nextMaximum[day] = maxs[day + 1] | NAN;
+      received.nextCode[day] = codes[day + 1] | -1;
+    }
+    received.valid = !isnan(received.current) && received.code >= 0;
+    if (received.valid) weather = received;
+    int64_t hostEpoch = document["epoch"] | 0LL;
+    if (hostEpoch > 1760000000LL) {
+      struct timeval hostTime = {};
+      hostTime.tv_sec = (time_t)hostEpoch;
+      settimeofday(&hostTime, nullptr);
+      tzset();
+      clockHasCachedTime = false;
+      updateFirmwareUploadDate();
+    }
+    if (document["holidaysOk"] | false) {
+      publicHolidayCount = 0;
+      String sourceRegion = document["holidayRegion"] | "";
+      JsonArrayConst holidays = document["holidays"].as<JsonArrayConst>();
+      for (JsonObjectConst item : holidays) {
+        String date = item["date"] | "";
+        String name = item["localName"] | "";
+        bool applies = item["global"] | false;
+        JsonArrayConst counties = item["counties"].as<JsonArrayConst>();
+        for (JsonVariantConst subdivision : counties) if (subdivision.as<String>() == sourceRegion) applies = true;
+        if (!applies || date.length() != 10 || name.isEmpty() || publicHolidayCount >= 48) continue;
+        publicHolidays[publicHolidayCount].date = date;
+        publicHolidays[publicHolidayCount].name = name;
+        publicHolidayCount++;
+      }
+      holidayLoadedYear = document["holidayYear"] | 0;
+      lastHolidayFetchMs = millis();
+      lastHolidayAttemptMs = millis();
+      if (activePage == 4 || activePage == 5) drawPage();
+    }
+    lastWeatherUpdate = millis();
+    usbWeatherRequestPending = false;
+    if (activePage == 0 || activePage == 2) drawPage();
+  }
+  if (usbWeatherRequestPending && millis() - usbWeatherRequestMs >= 20000UL) {
+    usbWeatherRequestPending = false;
+    weather = WeatherData();
+    lastWeatherUpdate = millis();
+    if (activePage == 0 || activePage == 2) drawPage();
+  }
 }
 
 void updatePublicHolidays() {
@@ -2164,6 +2315,14 @@ void drawDetailHeader(const char* title) {
   display->drawLine(26 - half, 26, 26 - half / 4, 26 + half * 3 / 4, headerColor);
 }
 
+void drawRefreshIcon(int x, int y, uint16_t color) {
+  display->drawCircle(x, y, 11, color);
+  display->fillRect(x + 5, y - 13, 12, 8, COLOR_BG);
+  display->fillTriangle(x + 4, y - 12, x + 14, y - 12, x + 12, y - 3, color);
+  display->fillRect(x - 17, y + 5, 12, 8, COLOR_BG);
+  display->fillTriangle(x - 4, y + 12, x - 14, y + 12, x - 12, y + 3, color);
+}
+
 void drawHomeScreen() {
   display->fillScreen(COLOR_BG);
   struct tm now;
@@ -2195,7 +2354,7 @@ void drawHomeScreen() {
   }
 
   const int footerY = display->height() - 54;
-  drawWeatherIcon(weather.valid ? weather.code : 0, 56, footerY);
+  if (weather.valid) drawWeatherIcon(weather.code, 56, footerY);
   if (weather.valid) {
     drawTextAt(String(weather.current, 0) + " C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
@@ -2283,9 +2442,14 @@ void drawWeatherMetricIcon(uint8_t metric, int x, int y, uint16_t color) {
 
 void drawWeatherPage() {
   drawDetailHeader("PREVISAO DE HOJE");
-  const bool liveDataAvailable = weather.valid && WiFi.status() == WL_CONNECTED;
+  drawRefreshIcon(display->width() - 34, 26, infoColor);
+  const bool liveDataAvailable = weather.valid;
+  if (!liveDataAvailable) {
+    drawTextCentered("-", display->width() / 2, 158, 24, COLOR_MUTED);
+    return;
+  }
   // Keep the same screen structure offline; only live numeric readings become dashes.
-  drawWeatherIcon(liveDataAvailable ? weather.code : 3, 78, 92);
+  drawWeatherIcon(weather.code, 78, 92);
   const uint16_t currentSize = min((uint16_t)(temperatureFontSize + 8), (uint16_t)34);
   const uint16_t detailSize = constrain((int)weatherDetailFontSize + 2, 16, 22);
   drawTextAt(liveDataAvailable ? String(weather.current, 1) + " C" : "- C", 116, 58, currentSize, temperatureColor);
@@ -2301,8 +2465,8 @@ void drawWeatherPage() {
   const int cardWidth = display->width() - cardX - 12;
   const int cardHeight = 42;
   const int cardGap = 7;
-  const uint16_t valueSize = min(detailSize, (uint16_t)18);
-  const char* labels[] = {"MINIMA", "MAXIMA", "CHUVA"};
+  const uint16_t valueSize = min(detailSize, (uint16_t)14);
+  const char* labels[] = {"MIN", "MAX", "CHUVA"};
   const uint16_t metrics[] = {0, 1, 2};
   String values[] = {
     !liveDataAvailable || isnan(weather.minimum) ? "-" : String(weather.minimum, 0) + " C",
@@ -2321,7 +2485,7 @@ void drawWeatherPage() {
     display->fillRoundRect(10, y, display->width() - 20, 48, 8, COLOR_PANEL);
     String dateLabel = weather.nextDate[day].length() >= 10 ? weather.nextDate[day].substring(5) : "--/--";
     drawTextAt(dateLabel, 24, y + 14, 14, weatherColor);
-    drawWeatherIcon(liveDataAvailable ? weather.nextCode[day] : 3, 124, y + 24);
+    drawWeatherIcon(weather.nextCode[day], 124, y + 24);
     String range = !liveDataAvailable || isnan(weather.nextMinimum[day]) || isnan(weather.nextMaximum[day])
       ? "- / - C" : String(weather.nextMinimum[day], 0) + " / " + String(weather.nextMaximum[day], 0) + " C";
     drawTextAt(range, 164, y + 14, min(detailSize, (uint16_t)18), weatherColor);
@@ -2367,23 +2531,23 @@ void drawCalendarPage() {
   drawDetailHeader("CALENDARIO");
   static const char* monthNames[] = {"JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"};
   static const char* weekdayNames[] = {"D", "S", "T", "Q", "Q", "S", "S"};
-  drawCalendarTextCentered(String(monthNames[calendarViewMonth]) + " " + String(calendarViewYear), 244, 75, calendarMonthFontSize, calendarMonthColor);
+  drawCalendarTextCentered(String(monthNames[calendarViewMonth]) + " " + String(calendarViewYear), 244, 65, calendarMonthFontSize, calendarMonthColor);
   const int previousX = display->width() - 112;
   const int nextX = display->width() - 48;
-  display->drawLine(previousX + 6, 75, previousX - 2, 75, weatherColor);
-  display->drawLine(previousX - 2, 75, previousX + 3, 70, weatherColor);
-  display->drawLine(previousX - 2, 75, previousX + 3, 80, weatherColor);
-  display->drawLine(nextX - 6, 75, nextX + 2, 75, weatherColor);
-  display->drawLine(nextX + 2, 75, nextX - 3, 70, weatherColor);
-  display->drawLine(nextX + 2, 75, nextX - 3, 80, weatherColor);
+  display->drawLine(previousX + 6, 65, previousX - 2, 65, weatherColor);
+  display->drawLine(previousX - 2, 65, previousX + 3, 60, weatherColor);
+  display->drawLine(previousX - 2, 65, previousX + 3, 70, weatherColor);
+  display->drawLine(nextX - 6, 65, nextX + 2, 65, weatherColor);
+  display->drawLine(nextX + 2, 65, nextX - 3, 60, weatherColor);
+  display->drawLine(nextX + 2, 65, nextX - 3, 70, weatherColor);
 
   const int gridLeft = 12;
   const int cellWidth = (display->width() - 24) / 7;
-  const int gridTop = 108;
-  const int cellHeight = 29;
+  const int gridTop = 100;
+  const int cellHeight = 30;
   for (int column = 0; column < 7; column++) {
     int centerX = gridLeft + column * cellWidth + cellWidth / 2;
-    drawCalendarTextCentered(weekdayNames[column], centerX, 99, calendarWeekdayFontSize, calendarWeekdayColor);
+    drawCalendarTextCentered(weekdayNames[column], centerX, 89, calendarWeekdayFontSize, calendarWeekdayColor);
   }
 
   struct tm firstDay = {};
@@ -2410,7 +2574,7 @@ void drawCalendarPage() {
     bool isToday = date == today;
     uint16_t numberColor = isToday ? calendarEventColor : calendarDayColor;
     if (selected) display->drawRoundRect(cellX, cellY, cellWidth - 4, 27, 5, accentColor);
-    drawCalendarTextCentered(String(day), centerX, cellY + 12, calendarDayFontSize, numberColor);
+    drawCalendarTextCentered(String(day), centerX, cellY + 14, calendarDayFontSize, numberColor);
     if (countEventsOnDate(date)) display->fillCircle(centerX + 19, cellY + 8, 2, calendarEventColor);
     if (countHolidaysOnDate(date)) display->fillCircle(centerX - 19, cellY + 8, 2, COLOR_YELLOW);
   }
@@ -2492,7 +2656,7 @@ void drawAlarmDescriptionOverlay() {
   }
 }
 
-enum AlarmGlyph : uint8_t { GLYPH_BACK, GLYPH_MINUS, GLYPH_PLUS, GLYPH_PLAY, GLYPH_PAUSE, GLYPH_RESET, GLYPH_STOP, GLYPH_DELETE };
+enum AlarmGlyph : uint8_t { GLYPH_BACK, GLYPH_MINUS, GLYPH_PLUS, GLYPH_PLAY, GLYPH_PAUSE, GLYPH_RESET, GLYPH_STOP, GLYPH_DELETE, GLYPH_ALARM, GLYPH_STOPWATCH, GLYPH_TIMER };
 
 void drawAlarmGlyph(AlarmGlyph glyph, int x, int y, uint16_t color, int size = 14) {
   const int half = size / 2;
@@ -2534,24 +2698,58 @@ void drawAlarmGlyph(AlarmGlyph glyph, int x, int y, uint16_t color, int size = 1
       display->drawLine(x - 2, y - half + 4, x - 2, y + half - 2, color);
       display->drawLine(x + 2, y - half + 4, x + 2, y + half - 2, color);
       break;
+    case GLYPH_ALARM:
+      display->drawCircle(x, y, half - 2, color);
+      display->drawLine(x, y, x, y - half / 2, color);
+      display->drawLine(x, y, x + half / 2, y + 2, color);
+      display->drawLine(x - half + 2, y - half + 4, x - half / 2, y - half, color);
+      display->drawLine(x + half - 2, y - half + 4, x + half / 2, y - half, color);
+      display->drawLine(x - half / 2, y + half - 1, x - half / 2 - 2, y + half + 2, color);
+      display->drawLine(x + half / 2, y + half - 1, x + half / 2 + 2, y + half + 2, color);
+      break;
+    case GLYPH_STOPWATCH:
+      display->drawCircle(x, y + 2, half - 2, color);
+      display->drawLine(x, y - half + 3, x, y - half - 2, color);
+      display->drawLine(x - 4, y - half - 2, x + 4, y - half - 2, color);
+      display->drawLine(x, y + 2, x + half / 2, y - half / 3, color);
+      break;
+    case GLYPH_TIMER:
+      display->drawLine(x - half / 2, y - half, x + half / 2, y - half, color);
+      display->drawLine(x - half / 2, y + half, x + half / 2, y + half, color);
+      display->drawLine(x - half / 2, y - half, x + half / 2, y + half, color);
+      display->drawLine(x + half / 2, y - half, x - half / 2, y + half, color);
+      display->drawLine(x - half / 2, y, x + half / 2, y, color);
+      break;
   }
 }
 
 void drawAlarmButton(int x, int y, AlarmGlyph glyph, uint16_t color = 0) {
   if (!color) color = alarmIconColor;
-  display->drawCircle(x, y, 16, color);
-  drawAlarmGlyph(glyph, x, y, color, 14);
+  display->drawCircle(x, y, toolIconSize + 2, color);
+  drawAlarmGlyph(glyph, x, y, color, toolIconSize);
+}
+
+void drawUnitAdjuster(int centerX, int y, const char* unit) {
+  drawTextCentered(unit, centerX, y - 25, 12, toolNumberColor);
+  drawAlarmButton(centerX - 28, y, GLYPH_MINUS);
+  drawAlarmButton(centerX + 28, y, GLYPH_PLUS);
+}
+
+void drawToolActions(int y) {
+  drawAlarmButton(150, y, GLYPH_PAUSE);
+  drawAlarmButton(240, y, GLYPH_PLAY);
+  drawAlarmButton(330, y, GLYPH_RESET);
 }
 
 void drawAlarmToolsPage() {
   drawDetailHeader("");
   const int centerX = display->width() / 2;
   if (activePage == 6) {
-    const char* entries[] = {"Alarmes", "Cronometro", "Temporizador"};
+    const AlarmGlyph entries[] = {GLYPH_ALARM, GLYPH_STOPWATCH, GLYPH_TIMER};
     for (int i = 0; i < 3; i++) {
       int y = 78 + i * 70;
       display->drawRoundRect(24, y, display->width() - 48, 54, 12, COLOR_PANEL);
-      drawTextAt(entries[i], 48, y + 16, 20, infoColor);
+      drawAlarmGlyph(entries[i], centerX, y + 27, alarmIconColor, 22);
       display->drawLine(display->width() - 44, y + 27, display->width() - 34, y + 27, infoColor);
       display->drawLine(display->width() - 40, y + 23, display->width() - 34, y + 27, infoColor);
       display->drawLine(display->width() - 40, y + 31, display->width() - 34, y + 27, infoColor);
@@ -2562,49 +2760,32 @@ void drawAlarmToolsPage() {
     while (start < alarmScheduleTimes.length() && shown < 5) {
       int end = alarmScheduleTimes.indexOf(',', start);
       if (end < 0) end = alarmScheduleTimes.length();
-      String row = alarmScheduleTimes.substring(start, end) + "  " + (alarmDescriptions[shown].isEmpty() ? "Alarme" : alarmDescriptions[shown]);
-      if (row.length() > 41) row = row.substring(0, 38) + "...";
+      String row = alarmScheduleTimes.substring(start, end);
       int rowY = 42 + shown * 27;
-      drawTextAt(row, 20, rowY, 14, infoColor);
+      drawTextAt(row, 28, rowY, min(toolNumberSize, (uint8_t)28), toolNumberColor);
       drawAlarmButton(display->width() - 28, rowY + 8, GLYPH_DELETE);
       shown++;
       start = end + 1;
     }
-    if (!shown) drawTextCentered("NENHUM ALARME", centerX, 85, 16, COLOR_MUTED);
-    drawTextCentered("ALARME AVULSO", centerX, 185, 13, COLOR_MUTED);
-    drawTextCentered("HORA", 140, 203, 10, COLOR_MUTED);
-    drawTextCentered("MIN", 340, 203, 10, COLOR_MUTED);
     char timeText[6]; snprintf(timeText, sizeof(timeText), "%02d:%02d", quickAlarmHour, quickAlarmMinute);
-    drawTextCentered(timeText, centerX, 228, 28, infoColor);
+    drawTextCentered(timeText, centerX, 228, min(toolNumberSize, (uint8_t)36), toolNumberColor);
     drawAlarmButton(112, 228, GLYPH_MINUS); drawAlarmButton(168, 228, GLYPH_PLUS);
     drawAlarmButton(312, 228, GLYPH_MINUS); drawAlarmButton(368, 228, GLYPH_PLUS);
     drawAlarmButton(centerX, 282, quickAlarmSet ? GLYPH_STOP : GLYPH_PLAY);
-    drawTextAt(quickAlarmSet ? "CANCELAR" : "DEFINIR", centerX + 28, 276, 13, infoColor);
   } else if (activePage == 8) {
     unsigned long elapsed = stopwatchElapsedMs + (stopwatchRunning ? millis() - stopwatchStartedMs : 0);
-    unsigned long centis = elapsed / 10;
-    char value[16]; snprintf(value, sizeof(value), "%02lu:%02lu.%02lu", centis / 6000, (centis / 100) % 60, centis % 100);
-    drawTextCentered(value, centerX, 124, 36, infoColor);
-    drawAlarmButton(168, 224, GLYPH_PAUSE);
-    drawAlarmButton(240, 224, GLYPH_PLAY);
-    drawAlarmButton(312, 224, GLYPH_RESET);
-    drawTextCentered("PAUSAR", 168, 256, 11, COLOR_MUTED);
-    drawTextCentered("CONTINUAR", 240, 256, 11, COLOR_MUTED);
-    drawTextCentered("ZERAR", 312, 256, 11, COLOR_MUTED);
+    uint32_t totalSeconds = elapsed / 1000UL;
+    char value[16]; snprintf(value, sizeof(value), "%02lu:%02lu:%02lu", totalSeconds / 3600UL, (totalSeconds / 60UL) % 60UL, totalSeconds % 60UL);
+    drawTextCentered(value, centerX, 112, toolNumberSize, toolNumberColor);
+    drawUnitAdjuster(100, 190, "H"); drawUnitAdjuster(240, 190, "M"); drawUnitAdjuster(380, 190, "S");
+    drawToolActions(270);
   } else if (activePage == 9) {
     unsigned long remaining = timerRunning ? (timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0) : timerRemainingMs;
-    int totalSeconds = remaining / 1000;
-    char value[8]; snprintf(value, sizeof(value), "%02d:%02d", totalSeconds / 60, totalSeconds % 60);
-    drawTextCentered(value, centerX, 118, 40, infoColor);
-    drawAlarmButton(320, 180, GLYPH_MINUS);
-    drawAlarmButton(384, 180, GLYPH_PLUS);
-    drawTextCentered("1 MIN", 352, 208, 10, COLOR_MUTED);
-    drawAlarmButton(168, 246, GLYPH_PAUSE);
-    drawAlarmButton(240, 246, GLYPH_PLAY);
-    drawAlarmButton(312, 246, GLYPH_RESET);
-    drawTextCentered("PAUSAR", 168, 278, 11, COLOR_MUTED);
-    drawTextCentered("CONTINUAR", 240, 278, 11, COLOR_MUTED);
-    drawTextCentered("ZERAR", 312, 278, 11, COLOR_MUTED);
+    uint32_t totalSeconds = remaining / 1000UL;
+    char value[16]; snprintf(value, sizeof(value), "%02lu:%02lu:%02lu", totalSeconds / 3600UL, (totalSeconds / 60UL) % 60UL, totalSeconds % 60UL);
+    drawTextCentered(value, centerX, 104, toolNumberSize, toolNumberColor);
+    drawUnitAdjuster(100, 188, "H"); drawUnitAdjuster(240, 188, "M"); drawUnitAdjuster(380, 188, "S");
+    drawToolActions(270);
   }
 }
 
@@ -2692,6 +2873,9 @@ void handleTouch() {
       else if (touchStartY >= 72 && touchStartY < 138) activePage = 7;
       else if (touchStartY >= 142 && touchStartY < 208) activePage = 8;
       else if (touchStartY >= 212 && touchStartY < 278) activePage = 9;
+    } else if (activePage == 2) {
+      if (touchStartX >= display->width() - 66 && touchStartY <= 58) manualWeatherUpdateRequested = true;
+      else if (touchStartX < 64 && touchStartY < 58) activePage = 0;
     } else if (activePage == 7) {
       if (touchStartX < 64 && touchStartY < 58) activePage = 6;
       else if (touchStartX >= display->width() - 56 && touchStartY >= 38 && touchStartY < 178) {
@@ -2714,7 +2898,7 @@ void handleTouch() {
             saveDeviceSettings();
           }
         }
-      } else if (touchStartY >= 260 && touchStartX >= display->width() / 2 - 52 && touchStartX <= display->width() / 2 + 78) {
+      } else if (touchStartY >= 258 && touchStartX >= display->width() / 2 - 52 && touchStartX <= display->width() / 2 + 52) {
         quickAlarmSet = !quickAlarmSet;
         struct tm now;
         if (quickAlarmSet && getCurrentLocalTime(now)) {
@@ -2730,30 +2914,42 @@ void handleTouch() {
       }
     } else if (activePage == 8) {
       if (touchStartX < 64 && touchStartY < 58) activePage = 6;
-      else if (touchStartY >= 205 && touchStartY <= 268 && touchStartX >= 122 && touchStartX < 208) {
+      else if (touchStartY >= 158 && touchStartY <= 224 && ((touchStartX >= 52 && touchStartX <= 148) || (touchStartX >= 192 && touchStartX <= 288) || (touchStartX >= 332 && touchStartX <= 428))) {
+        const uint32_t steps[] = {3600000UL, 60000UL, 1000UL};
+        const int centers[] = {100, 240, 380};
+        int unit = touchStartX < 170 ? 0 : touchStartX < 310 ? 1 : 2;
+        unsigned long elapsed = stopwatchElapsedMs + (stopwatchRunning ? millis() - stopwatchStartedMs : 0);
+        unsigned long delta = steps[unit];
+        bool add = touchStartX >= centers[unit];
+        elapsed = add ? min(elapsed + delta, 359999000UL) : (elapsed > delta ? elapsed - delta : 0UL);
+        stopwatchElapsedMs = elapsed;
+        if (stopwatchRunning) stopwatchStartedMs = millis();
+      } else if (touchStartY >= 238 && touchStartY <= 302 && touchStartX >= 100 && touchStartX < 200) {
         if (stopwatchRunning) { stopwatchElapsedMs += millis() - stopwatchStartedMs; stopwatchRunning = false; }
-      } else if (touchStartY >= 205 && touchStartY <= 268 && touchStartX >= 208 && touchStartX < 282) {
+      } else if (touchStartY >= 238 && touchStartY <= 302 && touchStartX >= 200 && touchStartX < 280) {
         if (!stopwatchRunning) { stopwatchStartedMs = millis(); stopwatchRunning = true; }
-      } else if (touchStartY >= 205 && touchStartY <= 268 && touchStartX >= 282 && touchStartX < 372) {
+      } else if (touchStartY >= 238 && touchStartY <= 302 && touchStartX >= 280 && touchStartX < 380) {
         stopwatchRunning = false; stopwatchElapsedMs = 0;
       }
     } else if (activePage == 9) {
       if (touchStartX < 64 && touchStartY < 58) activePage = 6;
-      else if (touchStartY >= 158 && touchStartY < 210 && touchStartX >= 294 && touchStartX < 360) {
-        if (timerRunning) { timerRemainingMs = timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0; timerRunning = false; }
-        timerSetSeconds = constrain(timerSetSeconds - 60, 60, 5999);
-        timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
+      else if (touchStartY >= 158 && touchStartY <= 224 && ((touchStartX >= 52 && touchStartX <= 148) || (touchStartX >= 192 && touchStartX <= 288) || (touchStartX >= 332 && touchStartX <= 428))) {
+        const int32_t steps[] = {3600, 60, 1};
+        const int centers[] = {100, 240, 380};
+        int unit = touchStartX < 170 ? 0 : touchStartX < 310 ? 1 : 2;
+        bool add = touchStartX >= centers[unit];
+        unsigned long remaining = timerRunning ? (timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0UL) : timerRemainingMs;
+        int64_t adjusted = (int64_t)(remaining / 1000UL) + (add ? steps[unit] : -steps[unit]);
+        adjusted = constrain(adjusted, 0, 359999);
+        timerRemainingMs = (unsigned long)adjusted * 1000UL;
+        timerSetSeconds = max((uint32_t)1, (uint32_t)adjusted);
+        if (timerRunning) timerStartedMs = millis();
         saveDeviceSettings();
-      } else if (touchStartY >= 158 && touchStartY < 210 && touchStartX >= 360 && touchStartX < 426) {
+      } else if (touchStartY >= 238 && touchStartY <= 302 && touchStartX >= 100 && touchStartX < 200) {
         if (timerRunning) { timerRemainingMs = timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0; timerRunning = false; }
-        timerSetSeconds = constrain(timerSetSeconds + 60, 60, 5999);
-        timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
-        saveDeviceSettings();
-      } else if (touchStartY >= 224 && touchStartY <= 270 && touchStartX >= 122 && touchStartX < 208) {
-        if (timerRunning) { timerRemainingMs = timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0; timerRunning = false; }
-      } else if (touchStartY >= 224 && touchStartY <= 270 && touchStartX >= 208 && touchStartX < 282) {
+      } else if (touchStartY >= 238 && touchStartY <= 302 && touchStartX >= 200 && touchStartX < 280) {
         if (!timerRunning && timerRemainingMs > 0) { timerStartedMs = millis(); timerRunning = true; }
-      } else if (touchStartY >= 224 && touchStartY <= 270 && touchStartX >= 282 && touchStartX < 372) {
+      } else if (touchStartY >= 238 && touchStartY <= 302 && touchStartX >= 280 && touchStartX < 380) {
         timerRunning = false; timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
       }
     } else if (activePage == 4) {
@@ -2767,10 +2963,10 @@ void handleTouch() {
         calendarViewMonth++;
         if (calendarViewMonth > 11) { calendarViewMonth = 0; calendarViewYear++; }
         selectedCalendarDay = min(selectedCalendarDay, daysInCalendarMonth(calendarViewYear, calendarViewMonth + 1));
-      } else if (touchStartY >= 108 && touchStartY < 282 && touchStartX >= 12 && touchStartX < display->width() - 12) {
+      } else if (touchStartY >= 100 && touchStartY < 280 && touchStartX >= 12 && touchStartX < display->width() - 12) {
         const int gridLeft = 12;
         const int cellWidth = (display->width() - 24) / 7;
-        const int cellHeight = 29;
+        const int cellHeight = 30;
         struct tm firstDay = {};
         firstDay.tm_year = calendarViewYear - 1900;
         firstDay.tm_mon = calendarViewMonth;
@@ -2778,7 +2974,7 @@ void handleTouch() {
         firstDay.tm_hour = 12;
         mktime(&firstDay);
         int column = (touchStartX - gridLeft) / cellWidth;
-        int row = (touchStartY - 108) / cellHeight;
+        int row = (touchStartY - 100) / cellHeight;
         int day = row * 7 + column - firstDay.tm_wday + 1;
         if (day >= 1 && day <= daysInCalendarMonth(calendarViewYear, calendarViewMonth + 1)) selectedCalendarDay = day;
       }
@@ -2794,6 +2990,8 @@ void handleTouch() {
 
 void setup() {
   Serial.begin(115200);
+  setenv("TZ", "BRT3", 1);
+  tzset();
   pinMode(BACKLIGHT_PIN, OUTPUT);
   digitalWrite(BACKLIGHT_PIN, HIGH);
   if (!display->begin(40000000)) {
@@ -2808,6 +3006,7 @@ void setup() {
   loadSavedWifiNetworks();
   loadCalendarEvents();
   startBLEConfiguration();
+  lastWeatherUpdate = millis() - WEATHER_INTERVAL_MS;
   connectToKnownNetworks();
   fontRenderer.setUseRenderTask(false);
   fontRenderer.setDrawer(*display);
@@ -2826,6 +3025,7 @@ void setup() {
 void loop() {
   static unsigned long lastToolRedrawMs = 0;
   handleTouch();
+  processUsbWeatherBridge();
   applyBLESettings();
   processConfiguredAlarm();
   if (timerRunning && timerRemainingMs <= millis() - timerStartedMs) {
@@ -2851,7 +3051,8 @@ void loop() {
     drawPage();
   }
 
-  if (WiFi.status() == WL_CONNECTED && millis() - lastWeatherUpdate >= WEATHER_INTERVAL_MS) {
+  if (manualWeatherUpdateRequested || (!usbWeatherRequestPending && millis() - lastWeatherUpdate >= WEATHER_INTERVAL_MS)) {
+    manualWeatherUpdateRequested = false;
     updateWeather();
     if (activePage == 0 || activePage == 2) drawPage();
   }

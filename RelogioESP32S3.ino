@@ -54,6 +54,7 @@ String locationName = "Regiao metropolitana";
 bool locationFromPhone = false;
 bool customLocationName = false;
 String firmwareUploadDate = "--/--/----";
+String firmwareUploadTime = "--:--:--";
 
 const uint16_t COLOR_BG = 0x0841;
 const uint16_t COLOR_PANEL = 0x10A3;
@@ -84,7 +85,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "6.4";
+const char* FIRMWARE_VERSION = "7.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/05aa7e2f7cf7e502bcd9c1429fc92197b1f210f3/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -136,6 +137,15 @@ const char* BLE_ALARM_LABEL_UUIDS[] = {
   "a11b002e-6f7a-4f4a-a534-4e8d1c6a9c01",
   "a11b002f-6f7a-4f4a-a534-4e8d1c6a9c01"
 };
+const char* BLE_CLOSE_SIZE_UUID = "a11b0030-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_CLOSE_COLOR_UUID = "a11b0031-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_QUICK_ALARM_UUID = "a11b0032-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TIMER_PRESET_UUID = "a11b0033-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_TIMER_ACTION_UUID = "a11b0034-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_STOPWATCH_ACTION_UUID = "a11b0035-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_HOLIDAY_COUNTRY_UUID = "a11b0036-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_HOLIDAY_REGION_UUID = "a11b0037-6f7a-4f4a-a534-4e8d1c6a9c01";
+const char* BLE_HOLIDAY_CITY_UUID = "a11b0038-6f7a-4f4a-a534-4e8d1c6a9c01";
 static const char NTFY_ROOT_CA[] PROGMEM = R"CERT(-----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
 TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
@@ -201,6 +211,15 @@ BLECharacteristic* bleNtfyTest = nullptr;
 BLECharacteristic* blePushSchedule = nullptr;
 BLECharacteristic* bleAlarmSchedule = nullptr;
 BLECharacteristic* bleAlarmLabels[5] = {};
+BLECharacteristic* bleCloseSize = nullptr;
+BLECharacteristic* bleCloseColor = nullptr;
+BLECharacteristic* bleQuickAlarm = nullptr;
+BLECharacteristic* bleTimerPreset = nullptr;
+BLECharacteristic* bleTimerAction = nullptr;
+BLECharacteristic* bleStopwatchAction = nullptr;
+BLECharacteristic* bleHolidayCountry = nullptr;
+BLECharacteristic* bleHolidayRegion = nullptr;
+BLECharacteristic* bleHolidayCity = nullptr;
 BLECharacteristic* bleCalendarMonthFont = nullptr;
 BLECharacteristic* bleCalendarWeekFont = nullptr;
 BLECharacteristic* bleCalendarDayFont = nullptr;
@@ -261,7 +280,10 @@ enum BLESetting : uint8_t {
   BLE_SETTING_CAL_MONTH_COLOR,
   BLE_SETTING_CAL_WEEK_COLOR,
   BLE_SETTING_CAL_DAY_COLOR,
-  BLE_SETTING_CAL_EVENT_COLOR
+  BLE_SETTING_CAL_EVENT_COLOR,
+  BLE_SETTING_CLOSE_SIZE, BLE_SETTING_CLOSE_COLOR, BLE_SETTING_QUICK_ALARM,
+  BLE_SETTING_TIMER_PRESET, BLE_SETTING_TIMER_ACTION, BLE_SETTING_STOPWATCH_ACTION,
+  BLE_SETTING_HOLIDAY_COUNTRY, BLE_SETTING_HOLIDAY_REGION, BLE_SETTING_HOLIDAY_CITY
 };
 
 class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
@@ -311,6 +333,15 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     else if (uuid == BLE_CAL_WEEK_COLOR_UUID) message.setting = BLE_SETTING_CAL_WEEK_COLOR;
     else if (uuid == BLE_CAL_DAY_COLOR_UUID) message.setting = BLE_SETTING_CAL_DAY_COLOR;
     else if (uuid == BLE_CAL_EVENT_COLOR_UUID) message.setting = BLE_SETTING_CAL_EVENT_COLOR;
+    else if (uuid == BLE_CLOSE_SIZE_UUID) message.setting = BLE_SETTING_CLOSE_SIZE;
+    else if (uuid == BLE_CLOSE_COLOR_UUID) message.setting = BLE_SETTING_CLOSE_COLOR;
+    else if (uuid == BLE_QUICK_ALARM_UUID) message.setting = BLE_SETTING_QUICK_ALARM;
+    else if (uuid == BLE_TIMER_PRESET_UUID) message.setting = BLE_SETTING_TIMER_PRESET;
+    else if (uuid == BLE_TIMER_ACTION_UUID) message.setting = BLE_SETTING_TIMER_ACTION;
+    else if (uuid == BLE_STOPWATCH_ACTION_UUID) message.setting = BLE_SETTING_STOPWATCH_ACTION;
+    else if (uuid == BLE_HOLIDAY_COUNTRY_UUID) message.setting = BLE_SETTING_HOLIDAY_COUNTRY;
+    else if (uuid == BLE_HOLIDAY_REGION_UUID) message.setting = BLE_SETTING_HOLIDAY_REGION;
+    else if (uuid == BLE_HOLIDAY_CITY_UUID) message.setting = BLE_SETTING_HOLIDAY_CITY;
     else return;
 
     String value = characteristic->getValue();
@@ -320,7 +351,9 @@ class SettingsCharacteristicCallbacks : public BLECharacteristicCallbacks {
     }
     if ((value.isEmpty() && uuid != BLE_ALARM_SCHEDULE_UUID && uuid != BLE_PUSH_SCHEDULE_UUID && !alarmLabelCharacteristic) || value.length() >= sizeof(message.value)) return;
     value.toCharArray(message.value, sizeof(message.value));
-    if (bleSettingsQueue) xQueueSend(bleSettingsQueue, &message, 0);
+    if (bleSettingsQueue && xQueueSend(bleSettingsQueue, &message, pdMS_TO_TICKS(100)) != pdTRUE) {
+      Serial.println("Fila BLE cheia: configuracao descartada para proteger o relogio.");
+    }
   }
 };
 
@@ -352,6 +385,10 @@ struct WeatherData {
   int rainProbability = -1;
   int code = -1;
   int isDay = 1;
+  float nextMinimum[2] = {NAN, NAN};
+  float nextMaximum[2] = {NAN, NAN};
+  int nextCode[2] = {-1, -1};
+  String nextDate[2];
   bool valid = false;
 };
 
@@ -360,12 +397,21 @@ const uint8_t MAX_CALENDAR_TITLE_LENGTH = 32;
 struct CalendarEvent { String date; String title; };
 CalendarEvent calendarEvents[MAX_CALENDAR_EVENTS];
 uint8_t calendarEventCount = 0;
+struct PublicHoliday { String date; String name; };
+PublicHoliday publicHolidays[48];
+uint8_t publicHolidayCount = 0;
+String holidayCountry = "BR";
+String holidayRegion = "BR-RJ";
+String holidayCity = "Itaguai";
+int holidayLoadedYear = 0;
+unsigned long lastHolidayFetchMs = 0;
+unsigned long lastHolidayAttemptMs = 0;
 int calendarViewYear = 2026;
 int calendarViewMonth = 0;
 int selectedCalendarDay = 1;
 
 WeatherData weather;
-int activePage = 0; // 0 home, 1 Wi-Fi, 2 weather, 3 info, 4 calendar
+int activePage = 0; // 0 home, 1 Wi-Fi, 2 weather, 3 info, 4 calendar, 5 notifications, 6-9 alarm tools
 int lastClockMinute = -1;
 unsigned long lastFramePaintMs = 0;
 float lastFrameProgress = 0.0f;
@@ -380,6 +426,19 @@ bool alarmInvertPhase = false;
 String alarmScheduleTimes;
 String alarmDescriptions[5];
 String activeAlarmDescription;
+int closeIconSize = 22;
+uint16_t closeIconColor = COLOR_WHITE;
+bool quickAlarmSet = false;
+int quickAlarmHour = 7;
+int quickAlarmMinute = 0;
+String quickAlarmDate;
+bool stopwatchRunning = false;
+unsigned long stopwatchStartedMs = 0;
+unsigned long stopwatchElapsedMs = 0;
+bool timerRunning = false;
+int timerSetSeconds = 300;
+unsigned long timerStartedMs = 0;
+unsigned long timerRemainingMs = 300000;
 String lastAlarmMarker;
 unsigned long lastAlarmBlinkMs = 0;
 String ntfyTopic;
@@ -579,6 +638,17 @@ uint8_t countEventsOnDate(const String& date) {
   return count;
 }
 
+uint8_t countHolidaysOnDate(const String& date) {
+  uint8_t count = 0;
+  for (uint8_t i = 0; i < publicHolidayCount; i++) if (publicHolidays[i].date == date) count++;
+  return count;
+}
+
+String firstHolidayOnDate(const String& date) {
+  for (uint8_t i = 0; i < publicHolidayCount; i++) if (publicHolidays[i].date == date) return publicHolidays[i].name;
+  return "";
+}
+
 String firstEventOnDate(const String& date) {
   for (uint8_t i = 0; i < calendarEventCount; i++) if (calendarEvents[i].date == date) return calendarEvents[i].title;
   return "";
@@ -702,13 +772,19 @@ void updateFirmwareUploadDate() {
   settingsPreferences.begin("clockcfg", false);
   String previousBuild = settingsPreferences.getString("fwBuild", "");
   firmwareUploadDate = settingsPreferences.getString("uploadDate", "");
+  firmwareUploadTime = settingsPreferences.getString("uploadTime", "");
   if (previousBuild != FIRMWARE_BUILD_ID || firmwareUploadDate.isEmpty()) {
     char dateText[11];
     strftime(dateText, sizeof(dateText), "%d/%m/%Y", &now);
     firmwareUploadDate = dateText;
+    char timeText[9];
+    strftime(timeText, sizeof(timeText), "%H:%M:%S", &now);
+    firmwareUploadTime = timeText;
     settingsPreferences.putString("fwBuild", FIRMWARE_BUILD_ID);
     settingsPreferences.putString("uploadDate", firmwareUploadDate);
+    settingsPreferences.putString("uploadTime", firmwareUploadTime);
   }
+  if (firmwareUploadTime.isEmpty()) firmwareUploadTime = "--:--:--";
   settingsPreferences.end();
 }
 
@@ -890,6 +966,10 @@ void loadDeviceSettings() {
   lastCalendarPushMarker = settingsPreferences.getString("pushMark", "");
   pushNotificationTimes = settingsPreferences.getString("pushTimes", "08:00");
   alarmScheduleTimes = settingsPreferences.getString("alarmTimes", "");
+  quickAlarmSet = settingsPreferences.getBool("quickAlarm", false);
+  quickAlarmHour = constrain(settingsPreferences.getUChar("quickHour", 7), 0, 23);
+  quickAlarmMinute = constrain(settingsPreferences.getUChar("quickMin", 0), 0, 59);
+  quickAlarmDate = settingsPreferences.getString("quickDate", "");
   lastAlarmMarker = settingsPreferences.getString("alarmMark", "");
   for (uint8_t i = 0; i < 5; i++) {
     String key = "alarmDesc" + String(i + 1);
@@ -902,6 +982,11 @@ void loadDeviceSettings() {
   calendarWeekdayColor = parseAccentColor(settingsPreferences.getString("calWeekColor", "#9CF3"));
   calendarDayColor = parseAccentColor(settingsPreferences.getString("calDayColor", "#FFFFFF"));
   calendarEventColor = parseAccentColor(settingsPreferences.getString("calEventColor", "#00A6C8"));
+  closeIconSize = constrain(settingsPreferences.getInt("closeSize", 22), 14, 36);
+  closeIconColor = parseAccentColor(settingsPreferences.getString("closeColor", "#FFFFFF"));
+  holidayCountry = settingsPreferences.getString("holidayCountry", "BR");
+  holidayRegion = settingsPreferences.getString("holidayRegion", "BR-RJ");
+  holidayCity = settingsPreferences.getString("holidayCity", "Itaguai");
   locationFromPhone = settingsPreferences.getBool("locationPhone", false);
   customLocationName = settingsPreferences.getBool("customCity", false);
   settingsPreferences.end();
@@ -947,6 +1032,10 @@ void saveDeviceSettings() {
   settingsPreferences.putString("pushMark", lastCalendarPushMarker);
   settingsPreferences.putString("pushTimes", pushNotificationTimes);
   settingsPreferences.putString("alarmTimes", alarmScheduleTimes);
+  settingsPreferences.putBool("quickAlarm", quickAlarmSet);
+  settingsPreferences.putUChar("quickHour", quickAlarmHour);
+  settingsPreferences.putUChar("quickMin", quickAlarmMinute);
+  settingsPreferences.putString("quickDate", quickAlarmDate);
   settingsPreferences.putString("alarmMark", lastAlarmMarker);
   for (uint8_t i = 0; i < 5; i++) {
     String key = "alarmDesc" + String(i + 1);
@@ -959,6 +1048,11 @@ void saveDeviceSettings() {
   settingsPreferences.putString("calWeekColor", accentColorToString(calendarWeekdayColor));
   settingsPreferences.putString("calDayColor", accentColorToString(calendarDayColor));
   settingsPreferences.putString("calEventColor", accentColorToString(calendarEventColor));
+  settingsPreferences.putInt("closeSize", closeIconSize);
+  settingsPreferences.putString("closeColor", accentColorToString(closeIconColor));
+  settingsPreferences.putString("holidayCountry", holidayCountry);
+  settingsPreferences.putString("holidayRegion", holidayRegion);
+  settingsPreferences.putString("holidayCity", holidayCity);
   settingsPreferences.putString("clockColor", accentColorToString(clockColor));
   settingsPreferences.putString("dateColor", accentColorToString(dateColor));
   settingsPreferences.putString("tempColor", accentColorToString(temperatureColor));
@@ -995,7 +1089,7 @@ void processCalendarPushNotifications() {
   struct tm now;
   if (!getCurrentLocalTime(now)) return;
   String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
-  if (countEventsOnDate(today) == 0) return;
+  if (countEventsOnDate(today) == 0 && countHolidaysOnDate(today) == 0) return;
   if (lastCalendarPushAttemptMs != 0 && millis() - lastCalendarPushAttemptMs < calendarPushRetryDelayMs) return;
 
   int currentMinute = now.tm_hour * 60 + now.tm_min;
@@ -1020,6 +1114,13 @@ void processCalendarPushNotifications() {
   lastCalendarPushAttemptMs = millis();
   String message = "Hoje: ";
   bool first = true;
+  for (uint8_t i = 0; i < publicHolidayCount; i++) {
+    if (publicHolidays[i].date != today) continue;
+    if (!first) message += "; ";
+    message += "FERIADO: ";
+    message += publicHolidays[i].name;
+    first = false;
+  }
   for (uint8_t i = 0; i < calendarEventCount; i++) {
     if (calendarEvents[i].date != today) continue;
     if (!first) message += "; ";
@@ -1029,7 +1130,7 @@ void processCalendarPushNotifications() {
   message += " (aviso das ";
   message += dueTime;
   message += ")";
-  bool sent = sendNtfyMessage(message, "Evento de hoje");
+  bool sent = sendNtfyMessage(message, "Agenda de hoje");
   if (sent) {
     lastCalendarPushMarker = dueMarker;
     calendarPushRetryDelayMs = 15000UL;
@@ -1042,11 +1143,23 @@ void processCalendarPushNotifications() {
 }
 
 void processConfiguredAlarm() {
-  if (alarmActive || alarmScheduleTimes.isEmpty()) return;
+  if (alarmActive) return;
   struct tm now;
   if (!getCurrentLocalTime(now)) return;
   String today = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
   int currentMinute = now.tm_hour * 60 + now.tm_min;
+  if (quickAlarmSet && today == quickAlarmDate && currentMinute >= quickAlarmHour * 60 + quickAlarmMinute) {
+    quickAlarmSet = false;
+    quickAlarmDate = "";
+    activeAlarmDescription = "DESPERTAR";
+    alarmActive = true;
+    alarmInvertPhase = false;
+    lastAlarmBlinkMs = millis();
+    saveDeviceSettings();
+    drawPage();
+    return;
+  }
+  if (alarmScheduleTimes.isEmpty()) return;
   int start = 0;
   uint8_t alarmIndex = 0;
   int latestDueIndex = -1;
@@ -1127,7 +1240,7 @@ bool resolveLocationForWeather() {
 }
 
 void startBLEConfiguration() {
-  bleSettingsQueue = xQueueCreate(40, sizeof(BLESettingMessage));
+  bleSettingsQueue = xQueueCreate(80, sizeof(BLESettingMessage));
   BLEDevice::init(BLE_DEVICE_NAME);
   BLEDevice::setMTU(185);
 
@@ -1182,6 +1295,15 @@ void startBLEConfiguration() {
   bleCalendarWeekColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_WEEK_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarDayColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_DAY_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarEventColor = service->createCharacteristic(BLEUUID(String(BLE_CAL_EVENT_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCloseSize = service->createCharacteristic(BLEUUID(String(BLE_CLOSE_SIZE_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleCloseColor = service->createCharacteristic(BLEUUID(String(BLE_CLOSE_COLOR_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleQuickAlarm = service->createCharacteristic(BLEUUID(String(BLE_QUICK_ALARM_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleTimerPreset = service->createCharacteristic(BLEUUID(String(BLE_TIMER_PRESET_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleTimerAction = service->createCharacteristic(BLEUUID(String(BLE_TIMER_ACTION_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleStopwatchAction = service->createCharacteristic(BLEUUID(String(BLE_STOPWATCH_ACTION_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleHolidayCountry = service->createCharacteristic(BLEUUID(String(BLE_HOLIDAY_COUNTRY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleHolidayRegion = service->createCharacteristic(BLEUUID(String(BLE_HOLIDAY_REGION_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  bleHolidayCity = service->createCharacteristic(BLEUUID(String(BLE_HOLIDAY_CITY_UUID)), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
   bleCalendarList->setValue(getCalendarEventList());
   bleCalendarNotify->setValue(calendarReminderEnabled ? "1" : "0");
   bleNtfyTopic->setValue(ntfyTopic);
@@ -1234,6 +1356,15 @@ void startBLEConfiguration() {
   bleCalendarWeekColor->setCallbacks(&callbacks);
   bleCalendarDayColor->setCallbacks(&callbacks);
   bleCalendarEventColor->setCallbacks(&callbacks);
+  bleCloseSize->setCallbacks(&callbacks);
+  bleCloseColor->setCallbacks(&callbacks);
+  bleQuickAlarm->setCallbacks(&callbacks);
+  bleTimerPreset->setCallbacks(&callbacks);
+  bleTimerAction->setCallbacks(&callbacks);
+  bleStopwatchAction->setCallbacks(&callbacks);
+  bleHolidayCountry->setCallbacks(&callbacks);
+  bleHolidayRegion->setCallbacks(&callbacks);
+  bleHolidayCity->setCallbacks(&callbacks);
   bleClockFont->setValue(String(clockFontSize));
   bleDateFont->setValue(String(dateFontSize));
   char accentValue[8];
@@ -1262,6 +1393,15 @@ void startBLEConfiguration() {
   bleFontFamily->setValue(String(fontFamily));
   bleFontBold->setValue(fontBold ? "1" : "0");
   bleClockColor->setValue(accentColorToString(clockColor));
+  bleCloseSize->setValue(String(closeIconSize));
+  bleCloseColor->setValue(accentColorToString(closeIconColor));
+  bleQuickAlarm->setValue(quickAlarmSet ? quickAlarmDate + " " + (quickAlarmHour < 10 ? "0" : "") + String(quickAlarmHour) + ":" + (quickAlarmMinute < 10 ? "0" : "") + String(quickAlarmMinute) : "-");
+  bleTimerPreset->setValue(String(timerSetSeconds));
+  bleTimerAction->setValue("PRONTO");
+  bleStopwatchAction->setValue("PRONTO");
+  bleHolidayCountry->setValue(holidayCountry);
+  bleHolidayRegion->setValue(holidayRegion);
+  bleHolidayCity->setValue(holidayCity);
   service->start();
 
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
@@ -1455,6 +1595,59 @@ void applyBLESettings() {
         calendarEventColor = parseAccentColor(value);
         changed = true;
         break;
+      case BLE_SETTING_CLOSE_SIZE:
+        closeIconSize = constrain(value.toInt(), 14, 36);
+        changed = true;
+        break;
+      case BLE_SETTING_CLOSE_COLOR:
+        closeIconColor = parseAccentColor(value);
+        changed = true;
+        break;
+      case BLE_SETTING_QUICK_ALARM:
+        if (value == "-") {
+          quickAlarmSet = false;
+          quickAlarmDate = "";
+          changed = true;
+        } else if (value.length() >= 16 && value.charAt(10) == 'T') {
+          quickAlarmDate = value.substring(0, 10);
+          quickAlarmHour = constrain(value.substring(11, 13).toInt(), 0, 23);
+          quickAlarmMinute = constrain(value.substring(14, 16).toInt(), 0, 59);
+          quickAlarmSet = true;
+          changed = true;
+        }
+        if (bleQuickAlarm) bleQuickAlarm->setValue(quickAlarmSet ? quickAlarmDate + " " + value.substring(11, 16) : "-");
+        break;
+      case BLE_SETTING_TIMER_PRESET:
+        timerSetSeconds = constrain(value.toInt(), 1, 5999);
+        timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
+        changed = true;
+        break;
+      case BLE_SETTING_TIMER_ACTION:
+        if (value == "START") { timerRunning = true; timerStartedMs = millis(); }
+        else if (value == "PAUSE" && timerRunning) {
+          timerRemainingMs = timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0;
+          timerRunning = false;
+        } else if (value == "RESET") { timerRunning = false; timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL; }
+        if (bleTimerAction) bleTimerAction->setValue("PRONTO");
+        drawPage();
+        break;
+      case BLE_SETTING_STOPWATCH_ACTION:
+        if (value == "START") { stopwatchRunning = true; stopwatchStartedMs = millis(); }
+        else if (value == "PAUSE" && stopwatchRunning) { stopwatchElapsedMs += millis() - stopwatchStartedMs; stopwatchRunning = false; }
+        else if (value == "RESET") { stopwatchRunning = false; stopwatchElapsedMs = 0; }
+        if (bleStopwatchAction) bleStopwatchAction->setValue("PRONTO");
+        drawPage();
+        break;
+      case BLE_SETTING_HOLIDAY_COUNTRY:
+        if (value.length() == 2) { holidayCountry = value; holidayCountry.toUpperCase(); lastHolidayFetchMs = 0; lastHolidayAttemptMs = 0; changed = true; }
+        break;
+      case BLE_SETTING_HOLIDAY_REGION:
+        if (value == "-") value = "";
+        if (value.isEmpty() || value.length() <= 8) { holidayRegion = value; holidayRegion.toUpperCase(); lastHolidayFetchMs = 0; lastHolidayAttemptMs = 0; changed = true; }
+        break;
+      case BLE_SETTING_HOLIDAY_CITY:
+        if (value.length() <= 40) { holidayCity = value; changed = true; }
+        break;
       case BLE_SETTING_ACCENT:
         accentColor = parseAccentColor(value);
         dimAccentColor = getDimAccentColor(accentColor);
@@ -1524,7 +1717,7 @@ void updateWeather() {
   url += String(weatherLatitude, 4);
   url += "&longitude=";
   url += String(weatherLongitude, 4);
-  url += "&current=temperature_2m,weather_code,cloud_cover,precipitation,rain,is_day&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto";
+  url += "&current=temperature_2m,weather_code,cloud_cover,precipitation,rain,is_day&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=3&timezone=auto";
 
   http.setTimeout(2000);
   http.setConnectTimeout(2000);
@@ -1551,6 +1744,16 @@ void updateWeather() {
       weather.maximum = document["daily"]["temperature_2m_max"][0] | NAN;
       weather.minimum = document["daily"]["temperature_2m_min"][0] | NAN;
       weather.rainProbability = document["daily"]["precipitation_probability_max"][0] | -1;
+      JsonArrayConst forecastDates = document["daily"]["time"].as<JsonArrayConst>();
+      JsonArrayConst forecastMins = document["daily"]["temperature_2m_min"].as<JsonArrayConst>();
+      JsonArrayConst forecastMaxs = document["daily"]["temperature_2m_max"].as<JsonArrayConst>();
+      JsonArrayConst forecastCodes = document["daily"]["weather_code"].as<JsonArrayConst>();
+      for (uint8_t day = 0; day < 2; day++) {
+        weather.nextDate[day] = forecastDates[day + 1] | "";
+        weather.nextMinimum[day] = forecastMins[day + 1] | NAN;
+        weather.nextMaximum[day] = forecastMaxs[day + 1] | NAN;
+        weather.nextCode[day] = forecastCodes[day + 1] | -1;
+      }
 
       float hourlyMinimum = NAN;
       float hourlyMaximum = NAN;
@@ -1575,6 +1778,46 @@ void updateWeather() {
   }
   http.end();
   lastWeatherUpdate = millis();
+}
+
+void updatePublicHolidays() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  struct tm now;
+  if (!getCurrentLocalTime(now)) return;
+  int year = now.tm_year + 1900;
+  if (holidayLoadedYear == year && lastHolidayFetchMs && millis() - lastHolidayFetchMs < 12UL * 60UL * 60UL * 1000UL) return;
+  if (lastHolidayAttemptMs && millis() - lastHolidayAttemptMs < 10UL * 60UL * 1000UL) return;
+  lastHolidayAttemptMs = millis();
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  String url = "https://date.nager.at/api/v3/PublicHolidays/" + String(year) + "/" + holidayCountry;
+  http.setTimeout(5000);
+  http.setConnectTimeout(4000);
+  if (!http.begin(client, url)) return;
+  if (http.GET() == HTTP_CODE_OK) {
+    DynamicJsonDocument document(16384);
+    DeserializationError error = deserializeJson(document, http.getString());
+    if (!error && document.is<JsonArray>()) {
+      publicHolidayCount = 0;
+      for (JsonObjectConst item : document.as<JsonArrayConst>()) {
+        String date = item["date"] | "";
+        String name = item["localName"] | "";
+        bool applies = item["global"] | false;
+        JsonArrayConst counties = item["counties"].as<JsonArrayConst>();
+        for (JsonVariantConst subdivision : counties) if (subdivision.as<String>() == holidayRegion) applies = true;
+        if (!applies || date.length() != 10 || name.isEmpty() || publicHolidayCount >= 48) continue;
+        publicHolidays[publicHolidayCount].date = date;
+        publicHolidays[publicHolidayCount].name = name;
+        publicHolidayCount++;
+      }
+      holidayLoadedYear = year;
+      lastHolidayFetchMs = millis();
+      if (activePage == 4 || activePage == 5) drawPage();
+      Serial.printf("Feriados carregados: %u (%s, %s; cidade: %s)\n", publicHolidayCount, holidayCountry.c_str(), holidayRegion.c_str(), holidayCity.c_str());
+    }
+  }
+  http.end();
 }
 
 uint16_t normalizeFontPixelSize(uint16_t pixelSize) {
@@ -1858,12 +2101,13 @@ void drawConfigQRCode() {
 }
 
 void drawDetailHeader(const char* title) {
-  display->fillRect(0, 0, display->width(), 54, COLOR_PANEL);
-  uint16_t headerColor = activePage == 1 ? networkColor : activePage == 2 ? weatherColor : infoColor;
-  display->drawLine(16, 27, 38, 27, headerColor);
-  display->drawLine(16, 27, 25, 18, headerColor);
-  display->drawLine(16, 27, 25, 36, headerColor);
-  drawTextAt(title, 54, 18, 2, headerColor);
+  (void)title;
+  uint16_t headerColor = closeIconColor;
+  int radius = constrain(closeIconSize / 2, 8, 24);
+  int cross = max(4, radius / 2);
+  display->drawCircle(26, 26, radius, headerColor);
+  display->drawLine(26 - cross, 26 - cross, 26 + cross, 26 + cross, headerColor);
+  display->drawLine(26 + cross, 26 - cross, 26 - cross, 26 + cross, headerColor);
 }
 
 void drawHomeScreen() {
@@ -1904,10 +2148,10 @@ void drawHomeScreen() {
     drawTextAt("-- C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
   drawCalendarIcon(160, footerY, infoColor);
-  drawNotificationIcon(228, footerY, infoColor);
-  drawAlarmIcon(296, footerY, infoColor);
-  drawWifiIcon(display->width() - 132, display->height() - 73);
-  drawInfoIcon(display->width() - 48, footerY);
+  drawNotificationIcon(230, footerY, infoColor);
+  drawAlarmIcon(300, footerY, infoColor);
+  drawWifiIcon(354, display->height() - 73);
+  drawInfoIcon(444, footerY);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
@@ -1987,25 +2231,23 @@ void drawWeatherPage() {
   drawDetailHeader("PREVISAO DE HOJE");
   const bool liveDataAvailable = weather.valid && WiFi.status() == WL_CONNECTED;
   // Keep the same screen structure offline; only live numeric readings become dashes.
-  drawWeatherIcon(liveDataAvailable ? weather.code : 3, 78, 145);
+  drawWeatherIcon(liveDataAvailable ? weather.code : 3, 78, 92);
   const uint16_t currentSize = min((uint16_t)(temperatureFontSize + 8), (uint16_t)34);
   const uint16_t detailSize = constrain((int)weatherDetailFontSize + 2, 16, 22);
-  drawTextAt(liveDataAvailable ? String(weather.current, 1) + " C" : "- C", 116, 100, currentSize, temperatureColor);
+  drawTextAt(liveDataAvailable ? String(weather.current, 1) + " C" : "- C", 116, 58, currentSize, temperatureColor);
   String condition = liveDataAvailable ? weatherDescription(weather.code) : "-";
   if (condition.length() > 15) condition = condition.substring(0, 12) + "...";
-  drawTextAt(condition, 116, 153, min(detailSize, (uint16_t)18), weatherColor);
+  drawTextAt(condition, 116, 99, min(detailSize, (uint16_t)18), weatherColor);
 
   String city = locationName;
   if (city.length() > 15) city = city.substring(0, 12) + "...";
-  drawTextAt(city, 116, 184, min(min(cityFontSize, detailSize), (uint16_t)18), cityColor);
+  drawTextAt(city, 116, 127, min(min(cityFontSize, detailSize), (uint16_t)18), cityColor);
 
   const int cardX = 278;
   const int cardWidth = display->width() - cardX - 12;
-  const int cardHeight = 49;
-  const int cardGap = 9;
-  const int firstCardY = 78;
-  const int valueCenterX = cardX + cardWidth / 2;
-  const uint16_t valueSize = min(detailSize, (uint16_t)20);
+  const int cardHeight = 42;
+  const int cardGap = 7;
+  const uint16_t valueSize = min(detailSize, (uint16_t)18);
   const char* labels[] = {"MINIMA", "MAXIMA", "CHUVA"};
   const uint16_t metrics[] = {0, 1, 2};
   String values[] = {
@@ -2014,11 +2256,21 @@ void drawWeatherPage() {
     !liveDataAvailable || weather.rainProbability < 0 ? "-" : String(weather.rainProbability) + "%"
   };
   for (int i = 0; i < 3; i++) {
-    const int cardY = firstCardY + i * (cardHeight + cardGap);
+    const int cardY = 48 + i * (cardHeight + cardGap);
     display->fillRoundRect(cardX, cardY, cardWidth, cardHeight, 7, COLOR_PANEL);
-    drawWeatherMetricIcon(metrics[i], cardX + 10, cardY + cardHeight / 2, weatherColor);
-    drawTextAt(labels[i], cardX + 48, cardY + 5, 12, weatherColor);
-    drawTextAt(values[i], cardX + 48, cardY + 24, valueSize, weatherColor);
+    drawWeatherMetricIcon(metrics[i], cardX + 8, cardY + 20, weatherColor);
+    drawTextAt(labels[i], cardX + 50, cardY + 3, 11, weatherColor);
+    drawTextAt(values[i], cardX + 50, cardY + 20, valueSize, weatherColor);
+  }
+  for (uint8_t day = 0; day < 2; day++) {
+    int y = 204 + day * 54;
+    display->fillRoundRect(10, y, display->width() - 20, 48, 8, COLOR_PANEL);
+    String dateLabel = weather.nextDate[day].length() >= 10 ? weather.nextDate[day].substring(5) : "--/--";
+    drawTextAt(dateLabel, 24, y + 14, 14, weatherColor);
+    drawWeatherIcon(liveDataAvailable ? weather.nextCode[day] : 3, 124, y + 24);
+    String range = !liveDataAvailable || isnan(weather.nextMinimum[day]) || isnan(weather.nextMaximum[day])
+      ? "- / - C" : String(weather.nextMinimum[day], 0) + " / " + String(weather.nextMaximum[day], 0) + " C";
+    drawTextAt(range, 164, y + 14, min(detailSize, (uint16_t)18), weatherColor);
   }
 }
 
@@ -2044,12 +2296,8 @@ void drawInfoPage() {
   drawTextAt(FIRMWARE_VERSION, 22, 91, 2, infoColor);
   drawTextAt("CRIADOR", 22, 124, 1, infoColor);
   drawAccentedLine("JOAO FELIX", 22, 143, 2, 2, -1, -1, -1, infoColor);
-  drawTextAt(String("UPLOAD: ") + firmwareUploadDate, 22, 177, 1, infoColor);
-  drawTextAt(bleClientConnected ? "BLUETOOTH CONECTADO" : "BLUETOOTH DISPONIVEL", 22, 197, 1, infoColor);
-  drawTextAt("AGRADECIMENTO", 22, 222, 1, infoColor);
-  drawAccentedLine("Agradeco a minha familia pelo", 22, 242, 1, -1, 9, 20, 6, infoColor);
-  drawTextAt("apoio e aos meus amigos pelo", 22, 255, 1, infoColor);
-  drawTextAt("conhecimento compartilhado", 22, 268, 1, infoColor);
+  drawTextAt(String("UPLOAD: ") + firmwareUploadDate + " " + firmwareUploadTime, 22, 177, 1, infoColor);
+  drawTextAt(bleClientConnected ? "BLUETOOTH CONECTADO" : "BLUETOOTH DISPONIVEL", 22, 204, 1, infoColor);
   drawConfigQRCode();
 }
 
@@ -2110,16 +2358,18 @@ void drawCalendarPage() {
     if (selected) display->drawRoundRect(cellX, cellY, cellWidth - 4, 27, 5, accentColor);
     drawCalendarTextCentered(String(day), centerX, cellY + 12, calendarDayFontSize, numberColor);
     if (countEventsOnDate(date)) display->fillCircle(centerX + 19, cellY + 8, 2, calendarEventColor);
+    if (countHolidaysOnDate(date)) display->fillCircle(centerX - 19, cellY + 8, 2, COLOR_YELLOW);
   }
 
   String selectedDate = calendarDateString(calendarViewYear, calendarViewMonth + 1, selectedCalendarDay);
   String eventTitle = firstEventOnDate(selectedDate);
-  String detail = eventTitle.isEmpty() ? "SEM EVENTOS NESTE DIA" : eventTitle;
+  String holidayTitle = firstHolidayOnDate(selectedDate);
+  String detail = holidayTitle.isEmpty() ? (eventTitle.isEmpty() ? "SEM EVENTOS NESTE DIA" : eventTitle) : "FERIADO: " + holidayTitle;
   uint8_t eventCount = countEventsOnDate(selectedDate);
   if (eventCount > 1) detail += " +" + String(eventCount - 1);
   if (detail.length() > 38) detail = detail.substring(0, 35) + "...";
   display->drawLine(18, 286, display->width() - 18, 286, COLOR_PANEL);
-  drawCalendarTextCentered(String(selectedCalendarDay) + "/" + String(calendarViewMonth + 1) + ": " + detail, display->width() / 2, 303, 12, eventTitle.isEmpty() ? COLOR_MUTED : calendarEventColor);
+  drawCalendarTextCentered(String(selectedCalendarDay) + "/" + String(calendarViewMonth + 1) + ": " + detail, display->width() / 2, 303, 12, holidayTitle.isEmpty() ? (eventTitle.isEmpty() ? COLOR_MUTED : calendarEventColor) : COLOR_YELLOW);
 }
 
 void drawNotificationsPage() {
@@ -2133,10 +2383,20 @@ void drawNotificationsPage() {
   calendarNotificationScreenDate = today;
   drawTextCentered(String(now.tm_mday) + "/" + String(now.tm_mon + 1) + "/" + String(now.tm_year + 1900), display->width() / 2, 74, 13, COLOR_MUTED);
   uint8_t eventCount = countEventsOnDate(today);
-  if (!eventCount) {
+  uint8_t holidayCount = countHolidaysOnDate(today);
+  if (!eventCount && !holidayCount) {
     drawTextCentered("NENHUM AVISO PARA HOJE", display->width() / 2, 140, 14, COLOR_MUTED);
   } else {
     uint8_t row = 0;
+    for (uint8_t i = 0; i < publicHolidayCount; i++) {
+      if (publicHolidays[i].date != today || row >= 7) continue;
+      int y = 102 + row * 23;
+      drawTextAt("FERIADO", 20, y, 12, COLOR_YELLOW);
+      String title = publicHolidays[i].name;
+      if (title.length() > 26) title = title.substring(0, 23) + "...";
+      drawTextAt(title, 88, y, 1, COLOR_WHITE);
+      row++;
+    }
     for (uint8_t i = 0; i < calendarEventCount; i++) {
       if (calendarEvents[i].date != today) continue;
       if (row >= 7) break;
@@ -2156,13 +2416,56 @@ void drawNotificationsPage() {
 void drawAlarmDescriptionOverlay() {
   if (!alarmActive) return;
   const int boxX = 24;
-  const int boxY = 132;
+  const int boxY = display->height() - 82;
   const int boxWidth = display->width() - 48;
-  const int boxHeight = 72;
+  const int boxHeight = 58;
   display->fillRoundRect(boxX, boxY, boxWidth, boxHeight, 12, COLOR_BG);
   display->drawRoundRect(boxX, boxY, boxWidth, boxHeight, 12, infoColor);
   uint16_t textSize = activeAlarmDescription.length() > 28 ? 16 : 20;
   drawTextCentered(activeAlarmDescription, display->width() / 2, boxY + boxHeight / 2, textSize, clockColor);
+}
+
+void drawAlarmToolsPage() {
+  drawDetailHeader("");
+  if (activePage == 6) {
+    const char* entries[] = {"Alarmes", "Cronometro", "Temporizador"};
+    for (int i = 0; i < 3; i++) {
+      int y = 78 + i * 70;
+      display->drawRoundRect(24, y, 272, 54, 12, COLOR_PANEL);
+      drawTextAt(entries[i], 48, y + 16, 20, infoColor);
+      display->drawLine(265, y + 21, 273, y + 29, infoColor);
+      display->drawLine(273, y + 29, 265, y + 37, infoColor);
+    }
+  } else if (activePage == 7) {
+    uint8_t shown = 0;
+    int start = 0;
+    while (start < alarmScheduleTimes.length() && shown < 5) {
+      int end = alarmScheduleTimes.indexOf(',', start);
+      if (end < 0) end = alarmScheduleTimes.length();
+      drawTextAt(alarmScheduleTimes.substring(start, end) + "  " + (alarmDescriptions[shown].isEmpty() ? "Alarme" : alarmDescriptions[shown]), 20, 48 + shown * 24, 14, infoColor);
+      shown++;
+      start = end + 1;
+    }
+    drawTextCentered("ALARME AVULSO (TOQUE PARA AJUSTAR)", 160, 183, 12, COLOR_MUTED);
+    drawTextCentered("ESQ: HORA  |  DIR: MIN", 160, 200, 11, COLOR_MUTED);
+    char timeText[6]; snprintf(timeText, sizeof(timeText), "%02d:%02d", quickAlarmHour, quickAlarmMinute);
+    drawTextCentered(timeText, 160, 220, 30, infoColor);
+    display->drawRoundRect(52, 266, 216, 42, 12, quickAlarmSet ? COLOR_CORAL : COLOR_MINT);
+    drawTextCentered(quickAlarmSet ? "CANCELAR" : "DEFINIR ALARME", 160, 287, 15, infoColor);
+  } else if (activePage == 8) {
+    unsigned long elapsed = stopwatchElapsedMs + (stopwatchRunning ? millis() - stopwatchStartedMs : 0);
+    unsigned long centis = elapsed / 10;
+    char value[16]; snprintf(value, sizeof(value), "%02lu:%02lu.%02lu", centis / 6000, (centis / 100) % 60, centis % 100);
+    drawTextCentered(value, 160, 152, 34, infoColor);
+    drawTextCentered(stopwatchRunning ? "TOQUE: PAUSAR | EMBAIXO: ZERAR" : "TOQUE: INICIAR | EMBAIXO: ZERAR", 160, 226, 13, COLOR_MUTED);
+  } else if (activePage == 9) {
+    unsigned long remaining = timerRunning ? (timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0) : timerRemainingMs;
+    int totalSeconds = remaining / 1000;
+    char value[8]; snprintf(value, sizeof(value), "%02d:%02d", totalSeconds / 60, totalSeconds % 60);
+    drawTextCentered(value, 160, 152, 40, infoColor);
+    drawTextCentered("TOQUE: INICIAR/PAUSAR", 160, 220, 13, COLOR_MUTED);
+    drawTextCentered("LATERAIS: AJUSTAR | EMBAIXO: ZERAR", 160, 260, 12, COLOR_MUTED);
+  }
 }
 
 void drawPage() {
@@ -2173,6 +2476,7 @@ void drawPage() {
   if (activePage == 3) drawInfoPage();
   if (activePage == 4) drawCalendarPage();
   if (activePage == 5) drawNotificationsPage();
+  if (activePage >= 6 && activePage <= 9) drawAlarmToolsPage();
   drawAlarmDescriptionOverlay();
   display->flush();
 }
@@ -2230,17 +2534,58 @@ void handleTouch() {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
         if (touchStartX < 128) activePage = 2;
-        else if (touchStartX >= 128 && touchStartX < 194) {
+        else if (touchStartX >= 128 && touchStartX < 196) {
           beginCalendarAtToday();
           activePage = 4;
-        } else if (touchStartX >= 194 && touchStartX < 262) {
+        } else if (touchStartX >= 196 && touchStartX < 264) {
           activePage = 5;
-        } else if (touchStartX >= display->width() - 150 && touchStartX < display->width() - 80) activePage = 1;
-        else if (touchStartX >= display->width() - 80) activePage = 3;
+        } else if (touchStartX >= 264 && touchStartX < 336) {
+          activePage = 6;
+        } else if (touchStartX >= 336 && touchStartX < 408) activePage = 1;
+        else if (touchStartX >= 408) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
         beginCalendarAtToday();
         activePage = 4;
       }
+    } else if (activePage == 6) {
+      if (touchStartX < 64 && touchStartY < 58) activePage = 0;
+      else if (touchStartY >= 72 && touchStartY < 138) activePage = 7;
+      else if (touchStartY >= 142 && touchStartY < 208) activePage = 8;
+      else if (touchStartY >= 212 && touchStartY < 278) activePage = 9;
+    } else if (activePage == 7) {
+      if (touchStartX < 64 && touchStartY < 58) activePage = 6;
+      else if (touchStartY >= 198 && touchStartY < 250) {
+        if (touchStartX < 160) quickAlarmHour = (quickAlarmHour + 1) % 24;
+        else quickAlarmMinute = (quickAlarmMinute + 5) % 60;
+      } else if (touchStartY >= 260) {
+        quickAlarmSet = !quickAlarmSet;
+        struct tm now;
+        if (quickAlarmSet && getCurrentLocalTime(now)) {
+          quickAlarmDate = calendarDateString(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+          if (quickAlarmHour * 60 + quickAlarmMinute <= now.tm_hour * 60 + now.tm_min) {
+            time_t tomorrow = mktime(&now) + 86400;
+            struct tm nextDay; localtime_r(&tomorrow, &nextDay);
+            quickAlarmDate = calendarDateString(nextDay.tm_year + 1900, nextDay.tm_mon + 1, nextDay.tm_mday);
+          }
+        }
+        saveDeviceSettings();
+      }
+    } else if (activePage == 8) {
+      if (touchStartX < 64 && touchStartY < 58) activePage = 6;
+      else if (touchStartY >= 260) { stopwatchRunning = false; stopwatchElapsedMs = 0; }
+      else if (stopwatchRunning) { stopwatchElapsedMs += millis() - stopwatchStartedMs; stopwatchRunning = false; }
+      else { stopwatchStartedMs = millis(); stopwatchRunning = true; }
+    } else if (activePage == 9) {
+      if (touchStartX < 64 && touchStartY < 58) activePage = 6;
+      else if (touchStartY >= 250) { timerRunning = false; timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL; }
+      else if (touchStartY >= 228 && touchStartY < 250) {
+        int step = touchStartX < 160 ? -60 : 60;
+        timerSetSeconds = constrain(timerSetSeconds + step, 60, 5999);
+        timerRemainingMs = (unsigned long)timerSetSeconds * 1000UL;
+      } else if (timerRunning) {
+        timerRemainingMs = timerRemainingMs > millis() - timerStartedMs ? timerRemainingMs - (millis() - timerStartedMs) : 0;
+        timerRunning = false;
+      } else { timerStartedMs = millis(); timerRunning = true; }
     } else if (activePage == 4) {
       if (touchStartX < 52 && touchStartY < 54) {
         activePage = 0;
@@ -2274,7 +2619,7 @@ void handleTouch() {
     activePage = 0;
   }
 
-  if (activePage != previousPage || activePage == 4 || activePage == 5) drawPage();
+  if (activePage != previousPage || activePage == 4 || activePage == 5 || (activePage >= 6 && activePage <= 9)) drawPage();
 }
 
 void setup() {
@@ -2309,12 +2654,26 @@ void setup() {
 }
 
 void loop() {
+  static unsigned long lastToolRedrawMs = 0;
   handleTouch();
   applyBLESettings();
   processConfiguredAlarm();
+  if (timerRunning && timerRemainingMs <= millis() - timerStartedMs) {
+    timerRunning = false;
+    timerRemainingMs = 0;
+    alarmActive = true;
+    activeAlarmDescription = "TEMPORIZADOR";
+    lastAlarmBlinkMs = millis();
+    alarmInvertPhase = false;
+    drawPage();
+  }
   processCalendarPushNotifications();
   serviceWifiConnection();
-  if (WiFi.status() == WL_CONNECTED) updateFirmwareUploadDate();
+  if (WiFi.status() == WL_CONNECTED) { updateFirmwareUploadDate(); updatePublicHolidays(); }
+  if ((activePage == 8 || activePage == 9) && millis() - lastToolRedrawMs >= 200) {
+    lastToolRedrawMs = millis();
+    drawPage();
+  }
 
   if (activePage == 3 && bleClientConnected != lastBLEInfoState && millis() - lastBLEInfoRefreshMs >= 300) {
     lastBLEInfoState = bleClientConnected;

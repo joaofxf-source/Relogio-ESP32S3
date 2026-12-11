@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **6.4**.
+Versão atual do firmware: **7.0**.
 
 ## Bibliotecas
 
@@ -47,7 +47,7 @@ Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador
 
 <https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/05aa7e2f7cf7e502bcd9c1429fc92197b1f210f3/config.html>
 
-O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi, calendário e alarme. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais, manter até oito eventos no calendário e configurar até cinco alarmes diários.
+O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi, calendário e alarme. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais, manter até oito eventos no calendário, configurar até cinco alarmes diários, um alarme avulso e controlar cronômetro/temporizador. A tela X de fechar tem tamanho e cor configuráveis.
 
 O relógio envia push de eventos do dia nos horários escolhidos, via ntfy.sh, quando conectado à internet. Para não instalar aplicativo, abra o cliente Web ntfy no navegador de cada aparelho, assine o mesmo tópico mostrado na aba Calendário e permita notificações. A entrega em segundo plano depende do suporte do navegador; quando necessário, mantenha a página aberta. O tópico aleatório é público para quem o conhecer, portanto deve ser tratado como uma senha. SMS exige um gateway de mensagens e conta de provedor; não faz parte do firmware.
 
@@ -55,7 +55,11 @@ Sem conexão, a hora continua avançando localmente; dados externos indisponíve
 
 A data de upload exibida na tela é gravada no primeiro boot com horário NTP após cada firmware novo. Ela é persistida em NVS.
 
-O calendário inclui uma prévia interativa com cores e tamanhos configuráveis. A aba Alarme permite programar até cinco horários e descrições diárias; a descrição configurada aparece no visor quando o alarme toca. A tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. A tela do calendário indica os eventos do mês e o lembrete do dia.
+O calendário inclui uma prévia interativa com cores e tamanhos configuráveis, além de feriados nacionais e estaduais consultados no serviço Nager.Date. O município é configurável como referência, mas a API não oferece feriados municipais; cadastre esses dias como eventos. Feriados aparecem como “FERIADO”, separados dos eventos.
+
+A aba Alarme permite programar até cinco horários e descrições diárias; a descrição configurada aparece na faixa inferior quando o alarme toca. A tela inverte as cores até o primeiro toque, que dispensa o alarme sem acionar um menu. Também há alarme avulso de uso único no relógio, cronômetro e temporizador, acessíveis pelo ícone de alarme e controláveis pelo relógio ou configurador. A tela Sobre registra data e hora do primeiro boot com NTP após cada firmware novo.
+
+A tela de clima mostra também a previsão dos dois próximos dias, com informações numéricas substituídas por traços quando não há conexão.
 
 ## Ícones
 

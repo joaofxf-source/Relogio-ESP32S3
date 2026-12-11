@@ -86,7 +86,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "12.0";
+const char* FIRMWARE_VERSION = "12.1";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/b16bd95044a7dc14b1abcc8bab5d91a839f585ff/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -2224,7 +2224,8 @@ void drawAlphaIcon(const uint8_t* alpha, int size, int x, int y, uint16_t color)
 void drawWifiIcon(int x, int y) {
   int rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -100;
   uint8_t ramp = WiFi.status() != WL_CONNECTED ? 5 : rssi > -55 ? 4 : rssi > -67 ? 3 : rssi > -75 ? 2 : rssi > -85 ? 1 : 0;
-  drawAlphaIcon(wifi_ramp_alpha + static_cast<uint16_t>(ramp) * 32 * 32, 32, x + 2, y + 3, networkColor);
+  // All footer icons receive a center point; align the 32x32 Wi-Fi bitmap to it.
+  drawAlphaIcon(wifi_ramp_alpha + static_cast<uint16_t>(ramp) * 32 * 32, 32, x - 16, y - 16, networkColor);
 }
 
 void drawInfoIcon(int centerX, int centerY) {

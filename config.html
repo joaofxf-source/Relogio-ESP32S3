@@ -379,6 +379,7 @@
     <section class="section tab-hidden" id="alarm-settings" data-settings-tab-panel="alarm" aria-labelledby="alarm-heading">
       <div class="section-heading"><p class="section-description">Configure até cinco alarmes diários. Deixe um horário vazio para não usar aquela posição.</p></div>
       <h2 id="alarm-heading">Alarmes visuais</h2>
+      <div class="field"><label for="alarm-icons-color">Cor dos ícones de alarme, cronômetro e temporizador</label><div class="color-row"><input id="alarm-icons-color" type="color" value="#ffffff"><span class="color-value" id="alarm-icons-color-value">#FFFFFF</span></div></div>
       <div class="alarm-preview" role="img" aria-label="Prévia do visor piscando com inversão de cores">
         <div class="alarm-preview-face">08:30</div>
         <strong id="alarm-preview-description">Tirar a pizza do forno</strong>
@@ -447,6 +448,7 @@
       timerPreset: "a11b0033-6f7a-4f4a-a534-4e8d1c6a9c01",
       timerAction: "a11b0034-6f7a-4f4a-a534-4e8d1c6a9c01",
       stopwatchAction: "a11b0035-6f7a-4f4a-a534-4e8d1c6a9c01",
+      alarmIconColor: "a11b0039-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarMonthFont: "a11b0024-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarWeekFont: "a11b0025-6f7a-4f4a-a534-4e8d1c6a9c01",
       calendarDayFont: "a11b0026-6f7a-4f4a-a534-4e8d1c6a9c01",
@@ -708,6 +710,9 @@
         updatePreview();
       });
     }
+    document.querySelector("#alarm-icons-color").addEventListener("input", event => {
+      document.querySelector("#alarm-icons-color-value").textContent = event.target.value.toUpperCase();
+    });
     document.querySelector("#reset-appearance").addEventListener("click", () => {
       const defaults = { "#clock-font": 120, "#date-font": 26, "#temperature-font": 20, "#city-font": 20, "#sync-font": 20, "#network-font": 16, "#weather-detail-font": 16 };
       for (const [selector, value] of Object.entries(defaults)) {
@@ -824,6 +829,8 @@
       if (/^#[0-9a-f]{6}$/i.test(values.closeColor)) document.querySelector("#close-color").value = values.closeColor;
       document.querySelector("#quick-alarm").value = values.quickAlarm.includes(" ") ? values.quickAlarm.replace(" ", "T") : "";
       document.querySelector("#timer-minutes").value = Math.max(1, Math.round(Number(values.timerPreset || 300) / 60));
+      if (/^#[0-9a-f]{6}$/i.test(values.alarmIconColor || "")) document.querySelector("#alarm-icons-color").value = values.alarmIconColor;
+      document.querySelector("#alarm-icons-color-value").textContent = document.querySelector("#alarm-icons-color").value.toUpperCase();
       updateRangeOutput(document.querySelector("#clock-font"), "#clock-font-value");
       updateRangeOutput(document.querySelector("#date-font"), "#date-font-value");
       updateRangeOutput(document.querySelector("#temperature-font"), "#temperature-font-value");
@@ -885,6 +892,7 @@
       saveButton.disabled = true;
       setStatus("Enviando configurações ao relógio...");
       const values = {
+        alarmIconColor: document.querySelector("#alarm-icons-color").value.toUpperCase(),
         clockFont: document.querySelector("#clock-font").value,
         dateFont: document.querySelector("#date-font").value,
         temperatureFont: document.querySelector("#temperature-font").value,
@@ -933,10 +941,17 @@
       }
       const alarmScheduleCharacteristic = await service.getCharacteristic(CHARACTERISTICS.alarmSchedule);
       let alarmConfirmed = false;
-      for (let attempt = 0; attempt < 30; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      for (let attempt = 0; attempt < 40; attempt++) {
         const savedSchedule = decoder.decode(await alarmScheduleCharacteristic.readValue()).trim();
-        if (savedSchedule === alarmTimes.join(",")) { alarmConfirmed = true; break; }
-        await new Promise(resolve => setTimeout(resolve, 100));
+        let labelsMatch = true;
+        for (let index = 1; index <= 5; index++) {
+          const characteristic = await service.getCharacteristic(CHARACTERISTICS[`alarmLabel${index}`]);
+          const savedLabel = decoder.decode(await characteristic.readValue()).trim();
+          if (savedLabel !== (alarmLabelSettings[`alarmLabel${index}`] === "-" ? "" : alarmLabelSettings[`alarmLabel${index}`])) labelsMatch = false;
+        }
+        if (savedSchedule === alarmTimes.join(",") && labelsMatch) { alarmConfirmed = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 150));
       }
       if (!alarmConfirmed) throw new Error("O relógio não confirmou os alarmes. Tente salvar novamente.");
       if (pendingWifiNetworks.length) {

@@ -86,7 +86,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "9.0";
+const char* FIRMWARE_VERSION = "10.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/f7a32d75fd78d10631f3e208ea107aa01150d1de/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -2354,17 +2354,17 @@ void drawHomeScreen() {
   }
 
   const int footerY = display->height() - 54;
-  if (weather.valid) drawWeatherIcon(weather.code, 56, footerY);
+  if (weather.valid) drawWeatherIcon(weather.code, 30, footerY);
   if (weather.valid) {
-    drawTextAt(String(weather.current, 0) + " C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextAt(String(weather.current, 0) + " C", 52, footerY - 9, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
-    drawTextAt("-- C", 84, display->height() - 67, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextAt("-- C", 52, footerY - 9, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
-  drawCalendarIcon(160, footerY, infoColor);
-  drawNotificationIcon(230, footerY, infoColor);
-  drawAlarmIcon(300, footerY, alarmIconColor);
-  drawWifiIcon(354, display->height() - 73);
-  drawInfoIcon(444, footerY);
+  drawCalendarIcon(142, footerY, infoColor);
+  drawNotificationIcon(218, footerY, infoColor);
+  drawAlarmIcon(294, footerY, alarmIconColor);
+  drawWifiIcon(370, footerY);
+  drawInfoIcon(446, footerY);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
@@ -2745,11 +2745,13 @@ void drawAlarmToolsPage() {
   drawDetailHeader("");
   const int centerX = display->width() / 2;
   if (activePage == 6) {
-    const AlarmGlyph entries[] = {GLYPH_ALARM, GLYPH_STOPWATCH, GLYPH_TIMER};
+    const AlarmGlyph icons[] = {GLYPH_ALARM, GLYPH_STOPWATCH, GLYPH_TIMER};
+    const char* labels[] = {"ALARME", "CRONÔMETRO", "TEMPORIZADOR"};
     for (int i = 0; i < 3; i++) {
       int y = 78 + i * 70;
       display->drawRoundRect(24, y, display->width() - 48, 54, 12, COLOR_PANEL);
-      drawAlarmGlyph(entries[i], centerX, y + 27, alarmIconColor, 22);
+      drawAlarmGlyph(icons[i], 66, y + 27, alarmIconColor, 20);
+      drawTextAt(labels[i], 104, y + 17, 18, infoColor);
       display->drawLine(display->width() - 44, y + 27, display->width() - 34, y + 27, infoColor);
       display->drawLine(display->width() - 40, y + 23, display->width() - 34, y + 27, infoColor);
       display->drawLine(display->width() - 40, y + 31, display->width() - 34, y + 27, infoColor);
@@ -2854,15 +2856,15 @@ void handleTouch() {
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
-        if (touchStartX < 128) activePage = 2;
-        else if (touchStartX >= 128 && touchStartX < 196) {
+        if (touchStartX < 104) activePage = 2;
+        else if (touchStartX >= 104 && touchStartX < 180) {
           beginCalendarAtToday();
           activePage = 4;
-        } else if (touchStartX >= 196 && touchStartX < 264) {
+        } else if (touchStartX >= 180 && touchStartX < 256) {
           activePage = 5;
-        } else if (touchStartX >= 264 && touchStartX < 336) {
+        } else if (touchStartX >= 256 && touchStartX < 332) {
           activePage = 6;
-        } else if (touchStartX >= 336 && touchStartX < 408) activePage = 1;
+        } else if (touchStartX >= 332 && touchStartX < 408) activePage = 1;
         else if (touchStartX >= 408) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
         beginCalendarAtToday();

@@ -2,7 +2,7 @@
 
 Firmware e prévia de interface para o módulo Guition JC3248W535C, com display AXS15231B 320x480, touch capacitivo, relógio NTP, clima, BLE e configurador móvel.
 
-Versão atual do firmware: **9.0**.
+Versão atual do firmware: **10.0**.
 
 ## Bibliotecas
 
@@ -47,7 +47,7 @@ Depois de enviar o firmware, a tela Sobre mostra um QR para abrir o configurador
 
 <https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/f7a32d75fd78d10631f3e208ea107aa01150d1de/config.html>
 
-O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi, calendário e alarme. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. É possível informar a localização, cadastrar redes Wi-Fi adicionais, manter até oito eventos no calendário, configurar até cinco alarmes diários, um alarme avulso e controlar cronômetro/temporizador. O ícone de voltar tem tamanho e cor configuráveis; os ícones de alarme, cronômetro e temporizador também têm cor configurável.
+O configurador usa Web Bluetooth e organiza os controles em abas para relógio, clima, Wi-Fi, calendário e alarme. Abra a página em um navegador compatível, como Chrome no Android, conecte ao dispositivo **Relogio-ESP32S3** e salve as alterações. Na aba Clima, escolha o ponto da previsão tocando no mapa ou arrastando o marcador; latitude e longitude são preenchidas automaticamente e podem também ser ajustadas manualmente. É possível cadastrar redes Wi-Fi adicionais, manter até oito eventos no calendário, configurar até cinco alarmes diários, um alarme avulso e controlar cronômetro/temporizador. O menu do relógio identifica explicitamente os submenus Alarme, Cronômetro e Temporizador. O ícone de voltar tem tamanho e cor configuráveis; os ícones de alarme, cronômetro e temporizador também têm cor configurável.
 
 O relógio envia push de eventos do dia nos horários escolhidos, via ntfy.sh, quando conectado à internet. Para não instalar aplicativo, abra o cliente Web ntfy no navegador de cada aparelho, assine o mesmo tópico mostrado na aba Calendário e permita notificações. A entrega em segundo plano depende do suporte do navegador; quando necessário, mantenha a página aberta. O tópico aleatório é público para quem o conhecer, portanto deve ser tratado como uma senha. SMS exige um gateway de mensagens e conta de provedor; não faz parte do firmware.
 

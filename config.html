@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101f26">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <title>Configurar relógio | ESP32-S3</title>
   <style>
     :root {
@@ -95,6 +96,8 @@
     .preview-note { margin: 9px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
     .secondary-button, .location-button { min-height: 38px; border: 1px solid #bdd5dd; background: #f4fbfc; color: var(--cyan-dark); font-size: 12px; }
     .coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .location-map { width: 100%; height: min(42vh, 390px); min-height: 260px; margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #e7eef1; z-index: 0; }
+    .map-status { min-height: 20px; margin: 6px 0 0; color: var(--muted); font-size: 11px; }
     .location-button { width: 100%; margin-top: 2px; }
     .hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
     .save-area { position: sticky; bottom: 12px; z-index: 4; margin-top: 18px; padding: 10px; border: 1px solid rgba(219, 230, 235, .9); border-radius: 17px; background: rgba(255, 255, 255, .86); box-shadow: 0 12px 32px rgba(19, 55, 74, .15); backdrop-filter: blur(14px); }
@@ -185,23 +188,23 @@
           <rect x="12" y="12" width="456" height="296" rx="20" fill="none" stroke="#00a6c8" stroke-width="6"/>
           <text id="preview-clock-time" class="preview-clock-time" x="240" y="106" text-anchor="middle" fill="#ffffff">12:34</text>
           <text id="preview-clock-date" class="preview-clock-date" x="240" y="198" text-anchor="middle" fill="#ffffff">QUARTA-FEIRA - 09/12/2026</text>
-          <g transform="translate(56 266) scale(1.5) translate(-14 -7)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+          <g transform="translate(30 266) scale(1.5) translate(-14 -7)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <circle cx="14" cy="7" r="7"/><path d="M14 -4v-5m-8 8L2 -5m24 4 4-4"/>
           </g>
-          <text id="preview-clock-temperature" class="preview-footer" x="84" y="272" fill="#ffffff">24 C</text>
-          <g transform="translate(160 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <text id="preview-clock-temperature" class="preview-footer" x="52" y="272" fill="#ffffff">24 C</text>
+          <g transform="translate(142 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="-11" y="-11" width="22" height="22" rx="3"/><path d="M-11 -4h22M-5 -14v6M5 -14v6M-5 1h4m3 0h4M-5 6h4"/>
           </g>
-          <g transform="translate(228 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <g transform="translate(218 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M-9 8h18M-7 7l2-12a5 5 0 0 1 10 0L7 7M-2 12a2 2 0 0 0 4 0"/>
           </g>
-          <g transform="translate(300 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <g transform="translate(294 266)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <circle r="13"/><path d="M0 -9v9l6 3M0 -13v2M13 0h-2M0 13v-2M-13 0h2"/>
           </g>
-          <g transform="translate(372 266)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+          <g transform="translate(370 266)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
             <path d="M-15 -3q15-14 30 0M-10 3q10-9 20 0M-5 9q5-5 10 0"/><circle cy="15" r="2" fill="#ffffff"/>
           </g>
-          <circle cx="444" cy="266" r="14" fill="none" stroke="#ffffff" stroke-width="3"/><text x="444" y="273" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
+          <circle cx="446" cy="266" r="14" fill="none" stroke="#ffffff" stroke-width="3"/><text x="446" y="273" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">i</text>
         </svg>
         <p class="preview-note">As telas mostram a disposição real do firmware. Tamanhos e cores acompanham as opções selecionadas.</p>
       </div>
@@ -299,6 +302,9 @@
         <div class="field"><label for="latitude">Latitude</label><input id="latitude" type="number" min="-90" max="90" step="0.0001" value="-22.8522"></div>
         <div class="field"><label for="longitude">Longitude</label><input id="longitude" type="number" min="-180" max="180" step="0.0001" value="-43.7753"></div>
       </div>
+      <p class="hint">Toque ou clique no mapa para escolher o ponto do clima. As coordenadas serão preenchidas automaticamente.</p>
+      <div id="weather-location-map" class="location-map" role="application" aria-label="Mapa para escolher a localização do clima"></div>
+      <p id="map-status" class="map-status" aria-live="polite"></p>
       <button class="location-button" id="use-location" type="button">Usar localização do telefone</button>
       <p class="hint">Você pode digitar o nome que será exibido. Ao usar a localização do telefone, o relógio identifica automaticamente a cidade pelas coordenadas.</p>
     </section>
@@ -414,6 +420,7 @@
     <div class="compat" id="compatibility"></div>
     <button class="save-button" id="save-button" type="button" disabled>Salvar no relógio</button>
   </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     const SERVICE_UUID = "a11b0001-6f7a-4f4a-a534-4e8d1c6a9c01";
     const WIFI_NETWORK_UUID = "a11b0019-6f7a-4f4a-a534-4e8d1c6a9c01";
@@ -487,6 +494,8 @@
     let device;
     let service;
     let locationMode = "0";
+    let locationMap = null;
+    let locationMarker = null;
     const pendingWifiNetworks = [];
     let calendarEvents = [];
     function updateAlarmPreview() {
@@ -536,6 +545,7 @@
       document.querySelectorAll("[data-settings-tab-button]").forEach(button => {
         button.setAttribute("aria-selected", String(button.dataset.settingsTabButton === tab));
       });
+      if (tab === "climate" && locationMap) setTimeout(() => locationMap.invalidateSize(), 80);
     }
     for (const button of document.querySelectorAll("[data-settings-tab-button]")) {
       button.addEventListener("click", () => activateSettingsTab(button.dataset.settingsTabButton));
@@ -545,6 +555,52 @@
       status.textContent = message;
       status.dataset.state = state;
     }
+
+    function syncLocationMarker(centerMap = false) {
+      const latitude = Number(document.querySelector("#latitude").value);
+      const longitude = Number(document.querySelector("#longitude").value);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return;
+      const point = [latitude, longitude];
+      if (locationMap) {
+        if (locationMarker) locationMarker.setLatLng(point);
+        else locationMarker = L.marker(point, { draggable: true }).addTo(locationMap);
+        if (centerMap) locationMap.setView(point, Math.max(locationMap.getZoom(), 11));
+      }
+    }
+
+    function setLocationCoordinates(latitude, longitude, centerMap = true) {
+      document.querySelector("#latitude").value = Number(latitude).toFixed(4);
+      document.querySelector("#longitude").value = Number(longitude).toFixed(4);
+      locationMode = "1";
+      syncLocationMarker(centerMap);
+    }
+
+    function initializeLocationMap() {
+      const mapStatus = document.querySelector("#map-status");
+      if (!window.L) {
+        mapStatus.textContent = "Não foi possível carregar o mapa. Verifique a conexão com a internet.";
+        return;
+      }
+      const latitude = Number(document.querySelector("#latitude").value) || -22.8522;
+      const longitude = Number(document.querySelector("#longitude").value) || -43.7753;
+      locationMap = L.map("weather-location-map", { scrollWheelZoom: false }).setView([latitude, longitude], 11);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(locationMap);
+      locationMarker = L.marker([latitude, longitude], { draggable: true }).addTo(locationMap);
+      locationMap.on("click", event => {
+        setLocationCoordinates(event.latlng.lat, event.latlng.lng, false);
+        mapStatus.textContent = `Ponto selecionado: ${event.latlng.lat.toFixed(4)}, ${event.latlng.lng.toFixed(4)}. Salve no relógio para aplicar.`;
+      });
+      locationMarker.on("dragend", event => {
+        const point = event.target.getLatLng();
+        setLocationCoordinates(point.lat, point.lng, false);
+        mapStatus.textContent = `Ponto selecionado: ${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}. Salve no relógio para aplicar.`;
+      });
+      mapStatus.textContent = "Arraste o marcador ou toque no mapa para escolher as coordenadas.";
+    }
+    initializeLocationMap();
 
     function updateRangeOutput(input, output) {
       document.querySelector(output).value = `${input.value} px`;
@@ -715,8 +771,8 @@
     document.querySelector("#font-bold").addEventListener("change", updatePreview);
     document.querySelector("#network-font").addEventListener("input", event => updateRangeOutput(event.target, "#network-font-value"));
     document.querySelector("#weather-detail-font").addEventListener("input", event => updateRangeOutput(event.target, "#weather-detail-font-value"));
-    document.querySelector("#latitude").addEventListener("input", () => { locationMode = "1"; });
-    document.querySelector("#longitude").addEventListener("input", () => { locationMode = "1"; });
+    document.querySelector("#latitude").addEventListener("input", () => { locationMode = "1"; syncLocationMarker(); });
+    document.querySelector("#longitude").addEventListener("input", () => { locationMode = "1"; syncLocationMarker(); });
     document.querySelector("#city").addEventListener("input", () => { locationMode = "2"; updatePreview(); });
     document.querySelector("#wifi-ssid").addEventListener("input", updatePreview);
     for (const id of ["accent-color", "clock-color", "date-color", "temperature-color", "city-color", "sync-color", "network-color", "weather-color", "info-color"]) {
@@ -770,9 +826,7 @@
       locationButton.disabled = true;
       locationButton.textContent = "Obtendo localização...";
       navigator.geolocation.getCurrentPosition(position => {
-        document.querySelector("#latitude").value = position.coords.latitude.toFixed(4);
-        document.querySelector("#longitude").value = position.coords.longitude.toFixed(4);
-        locationMode = "1";
+        setLocationCoordinates(position.coords.latitude, position.coords.longitude);
         locationButton.disabled = false;
         locationButton.textContent = "Usar localização do telefone";
         setStatus("Coordenadas atualizadas. Confira a cidade e salve no relógio.", "success");
@@ -891,6 +945,7 @@
       locationMode = values.locationMode;
       document.querySelector("#latitude").value = values.latitude;
       document.querySelector("#longitude").value = values.longitude;
+      syncLocationMarker(true);
       updatePreview();
     }
 

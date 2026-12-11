@@ -86,7 +86,7 @@ uint16_t networkFontSize = 16;
 uint16_t weatherDetailFontSize = 16;
 uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
-const char* FIRMWARE_VERSION = "11.0";
+const char* FIRMWARE_VERSION = "12.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
 const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/b16bd95044a7dc14b1abcc8bab5d91a839f585ff/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
@@ -547,6 +547,34 @@ bool persistSavedWifiNetworks() {
   if (saved) saved = wifiPreferences.putUChar("count", savedWifiNetworkCount) == sizeof(uint8_t);
   wifiPreferences.end();
   return saved;
+}
+
+String getSavedWifiNames();
+
+bool removeSavedWifiNetwork(uint8_t index) {
+  if (index >= savedWifiNetworkCount) return false;
+  StoredWifiNetwork previous[MAX_SAVED_WIFI_NETWORKS];
+  const uint8_t previousCount = savedWifiNetworkCount;
+  for (uint8_t item = 0; item < previousCount; item++) previous[item] = savedWifiNetworks[item];
+  for (uint8_t item = index; item + 1 < savedWifiNetworkCount; item++) savedWifiNetworks[item] = savedWifiNetworks[item + 1];
+  savedWifiNetworkCount--;
+  if (!persistSavedWifiNetworks()) {
+    savedWifiNetworkCount = previousCount;
+    for (uint8_t item = 0; item < previousCount; item++) savedWifiNetworks[item] = previous[item];
+    return false;
+  }
+  Preferences wifiPreferences;
+  if (wifiPreferences.begin("clockwifi", false)) {
+    char staleSsidKey[8];
+    char stalePassKey[8];
+    snprintf(staleSsidKey, sizeof(staleSsidKey), "ssid%u", previousCount - 1);
+    snprintf(stalePassKey, sizeof(stalePassKey), "pass%u", previousCount - 1);
+    wifiPreferences.remove(staleSsidKey);
+    wifiPreferences.remove(stalePassKey);
+    wifiPreferences.end();
+  }
+  if (bleWifiList) bleWifiList->setValue(getSavedWifiNames());
+  return true;
 }
 
 String getSavedWifiNames() {
@@ -2353,20 +2381,19 @@ void drawHomeScreen() {
     drawTextCentered("--/--/----", display->width() / 2, 198, dateFontSize, dateColor);
   }
 
-  // Centers are kept inside the seconds frame, away from its rounded corners.
-  // The six equal touch slots below map to these visual centers.
+  // Seven evenly spaced centers, tangent-safe to the left/right frame edges.
   const int footerY = display->height() - 60;
-  if (weather.valid) drawWeatherIcon(weather.code, 40, footerY);
+  if (weather.valid) drawWeatherIcon(weather.code, 36, footerY);
   if (weather.valid) {
-    drawTextAt(String(weather.current, 0) + " C", 60, footerY - 10, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextCentered(String(weather.current, 0) + " C", 104, footerY, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   } else {
-    drawTextAt("-- C", 60, footerY - 10, min(temperatureFontSize, (uint16_t)18), temperatureColor);
+    drawTextCentered("-- C", 104, footerY, min(temperatureFontSize, (uint16_t)18), temperatureColor);
   }
-  drawCalendarIcon(120, footerY, infoColor);
-  drawNotificationIcon(200, footerY, infoColor);
-  drawAlarmIcon(280, footerY, alarmIconColor);
-  drawWifiIcon(360, footerY);
-  drawInfoIcon(440, footerY);
+  drawCalendarIcon(172, footerY, infoColor);
+  drawNotificationIcon(240, footerY, infoColor);
+  drawAlarmIcon(308, footerY, alarmIconColor);
+  drawWifiIcon(376, footerY);
+  drawInfoIcon(444, footerY);
 }
 
 void drawWeatherIcon(int code, int x, int y) {
@@ -2527,17 +2554,25 @@ void drawWifiPage() {
 void drawSavedWifiPage() {
   drawDetailHeader("REDES SALVAS");
   const String connectedSsid = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "";
-  const int total = getWifiCandidateCount();
+  if (!savedWifiNetworkCount) {
+    drawTextCentered("NENHUMA REDE SALVA", display->width() / 2, 150, 18, networkColor);
+    drawTextCentered("Adicione redes pelo configurador", display->width() / 2, 182, 14, infoColor);
+    return;
+  }
   int rowY = 54;
-  for (int index = 0; index < total && index < 8; index++) {
-    String ssid, password;
-    if (!getWifiCandidate(index, ssid, password) || ssid.isEmpty()) continue;
+  for (uint8_t index = 0; index < savedWifiNetworkCount; index++) {
+    const String& ssid = savedWifiNetworks[index].ssid;
     const bool connected = ssid == connectedSsid;
-    display->drawRoundRect(20, rowY, display->width() - 40, 29, 8, connected ? accentColor : COLOR_PANEL);
-    drawTextAt(String(index + 1) + ".", 31, rowY + 6, 13, connected ? accentColor : infoColor);
-    drawTextAt(ssid, 60, rowY + 6, min(networkFontSize, (uint16_t)16), networkColor);
-    if (connected) drawTextAt("OK", display->width() - 46, rowY + 6, 12, accentColor);
-    rowY += 32;
+    display->drawRoundRect(20, rowY, display->width() - 40, 38, 9, connected ? accentColor : COLOR_PANEL);
+    drawTextAt(String(index + 1) + ".", 31, rowY + 10, 13, connected ? accentColor : infoColor);
+    drawTextAt(ssid, 60, rowY + 10, min(networkFontSize, (uint16_t)16), networkColor);
+    if (connected) drawTextAt("OK", display->width() - 78, rowY + 10, 12, accentColor);
+    const int deleteX = display->width() - 39;
+    const int deleteY = rowY + 19;
+    display->drawCircle(deleteX, deleteY, 10, infoColor);
+    display->drawLine(deleteX - 4, deleteY - 4, deleteX + 4, deleteY + 4, infoColor);
+    display->drawLine(deleteX + 4, deleteY - 4, deleteX - 4, deleteY + 4, infoColor);
+    rowY += 45;
   }
 }
 
@@ -2890,16 +2925,17 @@ void handleTouch() {
   if (abs(horizontalDistance) < 35 && verticalDistance < 35) {
     if (activePage == 0) {
       if (touchStartY >= display->height() - 78) {
-        if (touchStartX < 80) activePage = 2;
-        else if (touchStartX >= 80 && touchStartX < 160) {
+        if (touchStartX < 70) activePage = 2;
+        else if (touchStartX >= 70 && touchStartX < 138) activePage = 2;
+        else if (touchStartX >= 138 && touchStartX < 206) {
           beginCalendarAtToday();
           activePage = 4;
-        } else if (touchStartX >= 160 && touchStartX < 240) {
+        } else if (touchStartX >= 206 && touchStartX < 274) {
           activePage = 5;
-        } else if (touchStartX >= 240 && touchStartX < 320) {
+        } else if (touchStartX >= 274 && touchStartX < 342) {
           activePage = 6;
-        } else if (touchStartX >= 320 && touchStartX < 400) activePage = 1;
-        else if (touchStartX >= 400) activePage = 3;
+        } else if (touchStartX >= 342 && touchStartX < 410) activePage = 1;
+        else if (touchStartX >= 410) activePage = 3;
       } else if (touchStartY >= 176 && touchStartY <= 222 && touchStartX >= 70 && touchStartX < display->width() - 70) {
         beginCalendarAtToday();
         activePage = 4;
@@ -2914,6 +2950,14 @@ void handleTouch() {
       else if (touchStartY >= 264) activePage = 10;
     } else if (activePage == 10) {
       if (touchStartX < 64 && touchStartY < 58) activePage = 1;
+      else if (touchStartX >= display->width() - 64 && touchStartY >= 54) {
+        int rowOffset = touchStartY - 54;
+        int index = rowOffset / 45;
+        if (rowOffset % 45 < 38 && index >= 0 && index < savedWifiNetworkCount) {
+          String removedSsid = savedWifiNetworks[index].ssid;
+          if (removeSavedWifiNetwork(index)) Serial.printf("Rede Wi-Fi removida: %s\n", removedSsid.c_str());
+        }
+      }
     } else if (activePage == 2) {
       if (touchStartX >= display->width() - 66 && touchStartY <= 58) manualWeatherUpdateRequested = true;
       else if (touchStartX < 64 && touchStartY < 58) activePage = 0;

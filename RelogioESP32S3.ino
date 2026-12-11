@@ -88,7 +88,7 @@ uint8_t accentMode = 0; // 0 = interface, 1 = somente relogio e borda
 
 const char* FIRMWARE_VERSION = "9.0";
 const char* FIRMWARE_BUILD_ID = __DATE__ " " __TIME__;
-const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/b61b8f75557f2bfd504a0509d78ccb263d478cb5/config.html";
+const char* CONFIG_PAGE_URL = "https://rawcdn.githack.com/joaofxf-source/Relogio-ESP32S3/f7a32d75fd78d10631f3e208ea107aa01150d1de/config.html";
 const char* BLE_DEVICE_NAME = "Relogio-ESP32S3";
 const char* BLE_SERVICE_UUID = "a11b0001-6f7a-4f4a-a534-4e8d1c6a9c01";
 const char* BLE_CLOCK_FONT_UUID = "a11b0002-6f7a-4f4a-a534-4e8d1c6a9c01";
